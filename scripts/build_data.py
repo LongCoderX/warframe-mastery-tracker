@@ -10,6 +10,7 @@ import time
 import urllib.parse
 import urllib.request
 import modular_wiki
+import quests_data
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'data', 'raw')
 OUT = os.path.join(ROOT, 'data.js')
@@ -695,7 +696,15 @@ def main():
    amp_parts[k].append({'n': AMP_NO.get(en, 0), 'en': en, 'zh': z})
   for k in amp_parts:
    amp_parts[k].sort(key=lambda p: (p['n'] == 0, p['n']))
- data = {'generatedAt': time.strftime('%Y-%m-%d %H:%M'), 'groups': [{'k': k, 'n': n} for k, n in GROUPS], 'ampParts': amp_parts, 'modular': modular, 'items': out}
+ item_id_by_en = {r['en'].lower(): r['id'] for r in out if r.get('en')}
+ quests_out = []
+ for q in quests_data.QUESTS:
+  qrec = dict(q)
+  rids = [item_id_by_en[en.lower()] for en in qrec.pop('rewardItems', []) if en.lower() in item_id_by_en]
+  if rids:
+   qrec['rewardIds'] = rids
+  quests_out.append(qrec)
+ data = {'generatedAt': time.strftime('%Y-%m-%d %H:%M'), 'groups': [{'k': k, 'n': n} for k, n in GROUPS], 'ampParts': amp_parts, 'modular': modular, 'questArcs': quests_data.QUEST_ARCS, 'quests': quests_out, 'items': out}
  with open(OUT, 'w', encoding='utf-8') as f:
   f.write('window.WF_DATA=')
   json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
