@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Warframe 精通追踪</title>
+  <meta name="description" content="Warframe 装备精通清单、获取方式与制作依赖追踪">
+  <meta name="theme-color" content="#0a0e17">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="alternate icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div>
+        <h1>Warframe 精通追踪</h1>
+        <div class="sub" id="dataInfo">—</div>
+      </div>
+    </div>
+
+    <div class="overall">
+      <div class="overall-row">
+        <span class="big" id="ovDone">0</span><span class="of" id="ovTotal">/ 0</span>
+        <span class="pct" id="ovPct">0%</span>
+      </div>
+      <div class="bar big-bar"><i id="ovBar"></i></div>
+      <div class="ov-meta" id="ovMeta">—</div>
+    </div>
+
+    <div class="top-actions">
+      <label class="mr-pick">我的段位
+        <select id="mrSelect"></select>
+      </label>
+      <button class="btn" id="btnExport" title="导出存档 JSON">导出</button>
+      <button class="btn" id="btnImport" title="导入存档 JSON">导入</button>
+      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+      <button class="btn ghost" id="btnReset" title="清空全部记录">清空</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <nav id="groupNav" class="group-nav"></nav>
+      <div class="side-note">
+        <p>点击条目查看获取方式、遗物和依赖。</p>
+        <p>进度只保存在本机浏览器里，记得偶尔「导出」备份。</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="search-wrap" id="searchWrap">
+          <span class="search-ico">⌕</span>
+          <input id="search" type="search" placeholder="搜索中文名 / 英文名…" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="seg filter-seg" id="filterSeg">
+          <button data-f="all" class="on">全部</button>
+          <button data-f="todo">未精通</button>
+          <button data-f="done">已精通</button>
+          <button data-f="blocked">缺依赖</button>
+          <button data-f="ready">可制作</button>
+        </div>
+        <select id="sortSel" class="sort-sel" title="排序">
+          <option value="default">默认排序</option>
+          <option value="mr-asc">MR 需求 ↑</option>
+          <option value="mr-desc">MR 需求 ↓</option>
+          <option value="name">名称 A→Z</option>
+          <option value="deps">依赖数 ↓</option>
+        </select>
+      </div>
+
+      <div class="view-tabs" id="viewTabs">
+        <button data-v="list" class="on">装备清单</button>
+        <button data-v="tree">武器依赖树</button>
+        <button data-v="builder">组合器</button>
+      </div>
+
+      <div class="sub-tabs" id="subTabs" hidden></div>
+
+      <div id="listView" class="list-view"></div>
+      <div id="treeView" class="tree-view" hidden></div>
+      <div id="builderView" class="builder-view" hidden></div>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-label="装备详情"></aside>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
