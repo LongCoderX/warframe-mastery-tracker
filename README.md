@@ -6,7 +6,13 @@
 
 ## 使用
 
-### 方式一：启动本地服务（推荐，行情模块可用）
+### 方式一：GitHub Pages（已部署，直接打开即可）
+
+GitHub Pages 是纯静态环境，不能运行 `server.py`；项目通过 GitHub Actions 定时任务每 5 分钟生成静态快照 `market/junk.json` / `market/baro.json`，页面在静态环境下会优先读取这些快照，再按需刷新。
+
+> 如果 Actions 无法自动提交快照，请在仓库 `Settings → Actions → General → Workflow permissions` 中选择 **Read and write permissions** 并保存。
+
+### 方式二：启动本地服务（实时代理 + 5 分钟磁盘缓存）
 
 ```bash
 python3 server.py            # 默认 http://127.0.0.1:8000/
@@ -15,9 +21,9 @@ python3 server.py --port 8080 --host 0.0.0.0
 
 `server.py` 既提供静态文件，也代理 Warframe Market / 奸商接口，并做 5 分钟磁盘缓存（`.cache/`）。
 
-### 方式二：纯静态 / 双击打开
+### 方式三：纯静态 / 双击打开
 
-直接双击打开 `index.html` 即可（数据在 `data.js`，无需联网或构建）。装备精通、系列任务离线可用；行情模块会读取上次保存在 `localStorage` 中的快照，实时刷新需要通过 `server.py` 或 `python3 -m http.server 8000` 启动（后者没有代理，无法直连 WFM）。
+直接双击打开 `index.html` 即可（数据在 `data.js`，无需联网或构建）。装备精通、系列任务离线可用；行情模块会读取上次保存在 `localStorage` 中的快照（双击模式无法 fetch 本地 JSON，实时更新请用 `server.py` 或 GitHub Pages）。
 
 ## 功能
 
@@ -54,6 +60,7 @@ python3 scripts/build_data.py --offline       # 只用 data/raw 缓存
 python3 scripts/build_data.py --refresh-wiki  # 重新抓取全部 Wiki（约 3 分钟）
 
 python3 scripts/build_market_catalog.py       # 重新生成 data/market_catalog.json（WFM Prime 部件 + 中文名）
+python3 scripts/build_market_snapshot.py      # 重新生成 market/junk.json 与 market/baro.json
 ```
 
 数据来源：
@@ -76,9 +83,13 @@ app.js                     压缩后的前端逻辑
 style.css                  样式占位说明（实际样式已内嵌）
 data.js                    生成数据（window.WF_DATA）
 data/market_catalog.json   Prime 部件静态目录（605 项，含杜卡德档位与中文名）
+market/junk.json           垃圾行情静态快照（GitHub Pages / Actions 定时更新）
+market/baro.json           奸商比价静态快照（GitHub Pages / Actions 定时更新）
 server.py                  本地静态服务 + 行情代理 + 5 分钟缓存
+.github/workflows/update-market.yml  每 5 分钟更新静态行情快照
 scripts/build_data.py      精简的数据构建脚本（仅标准库）
 scripts/build_market_catalog.py  生成 Prime 部件目录
+scripts/build_market_snapshot.py 生成 market/*.json 静态快照
 scripts/modular_wiki.py    压缩打包的 Wiki 组合部件解析模块
 data/raw/                  离线缓存（.gitignore 忽略）
 .cache/                    行情缓存（.gitignore 忽略）

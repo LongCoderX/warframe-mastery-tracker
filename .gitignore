@@ -5,3 +5,4 @@ scripts/__pycache__/
 .cache/
 
 __pycache__/
+market/*.part
