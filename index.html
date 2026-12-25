@@ -1,96 +1,54 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Warframe 精通追踪</title>
-  <meta name="description" content="Warframe 装备精通清单、获取方式与制作依赖追踪">
-  <meta name="theme-color" content="#0a0e17">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-  <link rel="alternate icon" href="favicon.ico">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warframe 精通追踪</title>
+<meta name="description" content="Warframe 装备精通清单、获取方式与制作依赖追踪">
+<meta name="theme-color" content="#0a0e17">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="inflate.js"></script>
+<script>document.head.appendChild(Object.assign(document.createElement("style"),{textContent:unzlib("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")}))</script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo">◈</div>
-      <div>
-        <h1>Warframe 精通追踪</h1>
-        <div class="sub" id="dataInfo">—</div>
-      </div>
-    </div>
-
-    <div class="overall">
-      <div class="overall-row">
-        <span class="big" id="ovDone">0</span><span class="of" id="ovTotal">/ 0</span>
-        <span class="pct" id="ovPct">0%</span>
-      </div>
-      <div class="bar big-bar"><i id="ovBar"></i></div>
-      <div class="ov-meta" id="ovMeta">—</div>
-    </div>
-
-    <div class="top-actions">
-      <label class="mr-pick">我的段位
-        <select id="mrSelect"></select>
-      </label>
-      <button class="btn" id="btnExport" title="导出存档 JSON">导出</button>
-      <button class="btn" id="btnImport" title="导入存档 JSON">导入</button>
-      <input type="file" id="fileImport" accept="application/json,.json" hidden>
-      <button class="btn ghost" id="btnReset" title="清空全部记录">清空</button>
-    </div>
-  </header>
-
-  <div class="layout">
-    <aside class="sidebar">
-      <nav id="groupNav" class="group-nav"></nav>
-      <div class="side-note">
-        <p>点击条目查看获取方式、遗物和依赖。</p>
-        <p>进度只保存在本机浏览器里，记得偶尔「导出」备份。</p>
-      </div>
-    </aside>
-
-    <main class="main">
-      <div class="toolbar">
-        <div class="search-wrap" id="searchWrap">
-          <span class="search-ico">⌕</span>
-          <input id="search" type="search" placeholder="搜索中文名 / 英文名…" autocomplete="off" spellcheck="false">
-        </div>
-        <div class="seg filter-seg" id="filterSeg">
-          <button data-f="all" class="on">全部</button>
-          <button data-f="todo">未精通</button>
-          <button data-f="done">已精通</button>
-          <button data-f="blocked">缺依赖</button>
-          <button data-f="ready">可制作</button>
-        </div>
-        <select id="sortSel" class="sort-sel" title="排序">
-          <option value="default">默认排序</option>
-          <option value="mr-asc">MR 需求 ↑</option>
-          <option value="mr-desc">MR 需求 ↓</option>
-          <option value="name">名称 A→Z</option>
-          <option value="deps">依赖数 ↓</option>
-        </select>
-      </div>
-
-      <div class="view-tabs" id="viewTabs">
-        <button data-v="list" class="on">装备清单</button>
-        <button data-v="tree">武器依赖树</button>
-        <button data-v="builder">组合器</button>
-      </div>
-
-      <div class="sub-tabs" id="subTabs" hidden></div>
-
-      <div id="listView" class="list-view"></div>
-      <div id="treeView" class="tree-view" hidden></div>
-      <div id="builderView" class="builder-view" hidden></div>
-    </main>
-  </div>
-
-  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
-  <aside class="drawer" id="drawer" hidden aria-label="装备详情"></aside>
-
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+<header class="topbar">
+<div class="brand"><div class="logo">◈</div><div><h1>Warframe 精通追踪</h1><div class="sub" id="dataInfo">—</div></div></div>
+<div class="overall">
+<div class="overall-row"><span class="big" id="ovDone">0</span><span class="of" id="ovTotal">/ 0</span><span class="pct" id="ovPct">0%</span></div>
+<div class="bar big-bar"><i id="ovBar"></i></div>
+<div class="ov-meta" id="ovMeta">—</div>
+</div>
+<div class="top-actions">
+<label class="mr-pick">我的段位<select id="mrSelect"></select></label>
+<button class="btn" id="btnExport" title="导出存档 JSON">导出</button>
+<button class="btn" id="btnImport" title="导入存档 JSON">导入</button>
+<input type="file" id="fileImport" accept="application/json,.json" hidden>
+<button class="btn ghost" id="btnReset" title="清空全部记录">清空</button>
+</div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<nav id="groupNav" class="group-nav"></nav>
+<div class="side-note"><p>点击条目查看获取方式、遗物和依赖。</p><p>进度只保存在本机浏览器里，记得偶尔「导出」备份。</p></div>
+</aside>
+<main class="main">
+<div class="toolbar">
+<div class="search-wrap" id="searchWrap"><span class="search-ico">⌕</span><input id="search" type="search" placeholder="搜索中文名 / 英文名…" autocomplete="off" spellcheck="false"></div>
+<div class="seg filter-seg" id="filterSeg"><button data-f="all" class="on">全部</button><button data-f="todo">未精通</button><button data-f="done">已精通</button><button data-f="blocked">缺依赖</button><button data-f="ready">可制作</button></div>
+<select id="sortSel" class="sort-sel" title="排序"><option value="default">默认排序</option><option value="mr-asc">MR 需求 ↑</option><option value="mr-desc">MR 需求 ↓</option><option value="name">名称 A→Z</option><option value="deps">依赖数 ↓</option></select>
+</div>
+<div class="view-tabs" id="viewTabs"><button data-v="list" class="on">装备清单</button><button data-v="tree">武器依赖树</button><button data-v="builder">组合器</button></div>
+<div class="sub-tabs" id="subTabs" hidden></div>
+<div id="listView" class="list-view"></div>
+<div id="treeView" class="tree-view" hidden></div>
+<div id="builderView" class="builder-view" hidden></div>
+</main>
+</div>
+<div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="装备详情"></aside>
+<script src="data.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
