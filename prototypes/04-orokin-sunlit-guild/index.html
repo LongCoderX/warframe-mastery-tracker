@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>金曦星图 · Aurelia Codex — 奥罗金暖阳圣殿</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/solrelay-mark.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="sanctuary-aura" aria-hidden="true"></div>
+
+  <header class="sanctuary-header" id="sanctuaryHeader">
+    <div class="header-bar">
+      <div class="header-side header-left">
+        <span class="source-pill" id="sourcePill" title="当前数据来源">
+          <span class="source-dot" id="sourceDot"></span>
+          <span id="sourceLabel">正在同步星图…</span>
+        </span>
+        <button type="button" class="gold-ghost-btn" id="refreshBtn" title="刷新实时星图与市场快照">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          <span>刷新星历</span>
+        </button>
+      </div>
+
+      <div class="brand-crest">
+        <div class="crest-emblem-wrap">
+          <span class="crest-wing" aria-hidden="true"></span>
+          <img
+            src="../../assets/icons/solrelay-mark.svg"
+            alt="金曦星图徽记"
+            class="crest-mark"
+            width="36"
+            height="36"
+          />
+          <span class="crest-wing" aria-hidden="true"></span>
+        </div>
+        <h1 class="brand-name">金曦星图 <span class="brand-latin">AURELIA CODEX</span></h1>
+        <p class="brand-sub">暖阳中继站 · 奥罗金白玉圣殿典藏版</p>
+      </div>
+
+      <div class="header-side header-right">
+        <button type="button" class="mr-crest-btn" id="mrCrestBtn" data-go-hall="foundry" title="前往铸造殿查看精通进度">
+          <span class="mr-diamond" aria-hidden="true"></span>
+          <span class="mr-crest-rank mono" id="mrCrestRank">MR 0</span>
+          <span class="mr-crest-sep">·</span>
+          <span class="mr-crest-count mono" id="mrCrestCount">0 / 824</span>
+        </button>
+        <a class="hall-return-link" href="../index.html">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+          <span>返回 5 方案评选大厅</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="orokin-divider header-divider" aria-hidden="true">
+      <span class="div-line"></span>
+      <span class="div-gem"></span>
+      <span class="div-line"></span>
+    </div>
+
+    <nav class="hall-nav" id="sanctuaryNav" aria-label="天诺五大殿堂导航"></nav>
+  </header>
+
+  <main class="sanctuary-stage" id="sanctuaryStage" aria-live="polite">
+    <div class="orokin-card boot-panel">
+      <div class="boot-diamond" aria-hidden="true"></div>
+      <p class="boot-title">正在开启奥罗金暖阳圣殿…</p>
+      <p class="boot-sub">装配始源星系星图、824 件军械档案与虚空市集行情</p>
+    </div>
+  </main>
+
+  <footer class="sanctuary-footer">
+    <div class="orokin-divider" aria-hidden="true">
+      <span class="div-line"></span>
+      <span class="div-gem"></span>
+      <span class="div-line"></span>
+    </div>
+    <p class="footer-note">
+      金曦星图 · Aurelia Codex · 暖阳中继站 SolRelay 方案 D（奥罗金暖阳圣殿） · 数据本地离线可用
+    </p>
+  </footer>
+
+  <div class="drawer-host" id="foundryDrawerHost" hidden></div>
+
+  <script src="../../data.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
