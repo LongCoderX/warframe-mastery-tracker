@@ -1,0 +1,188 @@
+const QUEST_STATUSES = [['all', '全部'], ['ready', '可进行'], ['done', '已完成'], ['blocked', '未解锁']];
+const TIP_CATS = ['all', '紫卡', '遗物', '交易'];
+
+export function createQuestWeeklyView({ rootEl, quests, weekly, news, assets, utils }) {
+  const { escapeHtml, safeUrl, formatNumber, debounce } = utils;
+  const qState = { arc: 'all', status: 'all', search: '' };
+  const wState = { tipCat: 'all', curioModes: {} };
+  let bound = false;
+
+  function renderQuestCard(q) {
+    const isDone = q.status === 'done';
+    const badge = isDone ? '<span class="tag-pill tag-pill--olive">已完成</span>'
+      : q.status === 'ready' ? '<span class="tag-pill tag-pill--amber">可进行</span>'
+      : '<span class="tag-pill">未解锁</span>';
+    const prereqs = (q.prereqs || []).map((pid) => {
+      const done = quests.isDone(pid);
+      return `<span class="tag-pill ${done ? 'tag-pill--olive' : 'tag-pill--terracotta'}">${done ? '✓' : '○'} ${escapeHtml(quests.byId.get(pid)?.name || pid)}</span>`;
+    }).join('');
+    const rewards = (q.rewards || []).slice(0, 3).map((r) => `<span class="tag-pill">${escapeHtml(r)}</span>`).join('');
+    const wikiHref = safeUrl(q.wikiZh || q.wiki);
+    const btnText = isDone ? '取消完成' : (q.missingPrerequisites.length ? '连同前置完成' : '标记完成');
+    return `
+      <article class="paper-card quest-card is-${q.status}">
+        <div class="quest-card__top">
+          <div><h4>${escapeHtml(q.name)}</h4><div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(q.en || '')}${q.mr ? ` · 需 MR ${q.mr}` : ''}</div></div>
+          ${badge}
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--ink-soft);flex:1;">${escapeHtml(q.desc || '')}</p>
+        ${prereqs ? `<div class="quest-prereqs"><span style="font-size:11.5px;color:var(--ink-muted);">前置：</span>${prereqs}</div>` : ''}
+        ${rewards ? `<div class="quest-rewards">${rewards}</div>` : ''}
+        <div class="pick-card__foot">
+          ${wikiHref ? `<a href="${escapeHtml(wikiHref)}" target="_blank" rel="noopener noreferrer">攻略 Wiki ↗</a>` : '<span>资料库任务</span>'}
+          <button type="button" class="btn btn-sm ${isDone ? '' : 'btn-amber'}" data-quest-toggle="${escapeHtml(q.id)}" data-quest-done="${isDone ? '1' : '0'}">${btnText}</button>
+        </div>
+      </article>`;
+  }
+
+  function renderQuestList() {
+    const listEl = rootEl.querySelector('#quest-list');
+    if (!listEl) return;
+    const stats = quests.getStats();
+    const statsEl = rootEl.querySelector('#quest-stats-slot');
+    if (statsEl) {
+      statsEl.innerHTML = `<span class="tag-pill tag-pill--olive">已完成 ${stats.done}/${stats.total}</span>`
+        + `<span class="tag-pill tag-pill--amber">可进行 ${stats.ready}</span><span class="tag-pill">未解锁 ${stats.blocked}</span>`;
+    }
+    const next = quests.nextMainQuest();
+    const nextEl = rootEl.querySelector('#quest-next-slot');
+    if (nextEl) {
+      const wikiHref = safeUrl(next?.wikiZh || next?.wiki);
+      nextEl.innerHTML = next ? `
+        <div class="next-quest-box">
+          <div>
+            <span class="tag-pill tag-pill--terracotta">下一推荐主线</span>
+            <h3 style="margin:6px 0 4px;font-family:var(--font-serif);font-size:19px;">${escapeHtml(next.name)} <small style="font-weight:400;color:var(--ink-muted);">${escapeHtml(next.en || '')}</small></h3>
+            <p style="margin:0;font-size:13px;color:var(--ink-soft);">${escapeHtml(next.desc || '')}</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn btn-primary" data-quest-toggle="${escapeHtml(next.id)}" data-quest-done="0">完成此主线</button>
+            ${wikiHref ? `<a class="btn" href="${escapeHtml(wikiHref)}" target="_blank" rel="noopener noreferrer">中文 Wiki ↗</a>` : ''}
+          </div>
+        </div>` : '<div class="next-quest-box"><strong>恭喜天诺！当前全部主线系列任务已解锁完成。</strong></div>';
+    }
+    const rows = quests.list(qState);
+    listEl.innerHTML = rows.length
+      ? `<div class="quest-grid">${rows.map(renderQuestCard).join('')}</div>`
+      : '<div class="empty-note">当前筛选条件下没有匹配的任务。</div>';
+  }
+
+  const onQuestSearch = debounce((v) => { qState.search = v; renderQuestList(); }, 160);
+
+  function renderQuests() {
+    const arcs = [{ k: 'all', n: '全部章节' }, ...quests.questArcs];
+    rootEl.innerHTML = `
+      <section data-view="quests">
+        <div class="section-rule">
+          <div><span class="section-kicker">QUEST CODEX &amp; STAR CHART ROADMAP</span><h2>任务线与开图进度 · ${quests.quests.length} 项系列任务</h2></div>
+          <div class="pill-group" id="quest-stats-slot"></div>
+        </div>
+        <div id="quest-next-slot"></div>
+        <div class="filter-strip">
+          <input type="search" class="search-input" id="quest-search" value="${escapeHtml(qState.search)}" placeholder="搜索任务名或剧情关键词…">
+          <div class="pill-group">${QUEST_STATUSES.map(([id, l]) => `<button type="button" class="filter-pill${qState.status === id ? ' is-active' : ''}" data-quest-status="${id}">${escapeHtml(l)}</button>`).join('')}</div>
+        </div>
+        <div class="pill-group" style="margin-bottom:14px;">${arcs.map((a) => `<button type="button" class="filter-pill${qState.arc === a.k ? ' is-active' : ''}" data-quest-arc="${escapeHtml(a.k)}">${escapeHtml(a.n)}</button>`).join('')}</div>
+        <div id="quest-list"></div>
+      </section>`;
+    renderQuestList();
+    bindEvents();
+  }
+
+  function renderWeekly() {
+    const snap = weekly.getSnapshot();
+    const pct = snap.total ? Math.round((snap.completed / snap.total) * 100) : 0;
+    const tasksHtml = snap.tasks.map((t) => `
+      <label class="weekly-check${t.done ? ' is-done' : ''}">
+        <input type="checkbox" data-wk-toggle="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''}>
+        <span><strong>${escapeHtml(t.title)}</strong><span>${escapeHtml(t.description)}</span></span>
+      </label>`).join('');
+    const buildsHtml = news.getPopularBuilds().map((b) => {
+      const imgFile = `${b.frame.replace(/\s+/g, '')}.png`;
+      return `
+        <article class="paper-card build-card">
+          <div class="pick-card__head">
+            <img class="pick-card__thumb" src="${escapeHtml(assets.resolveItemIcon({ img: imgFile }))}" alt="${escapeHtml(b.frame)}" data-wk-fb="${escapeHtml(b.frame)}" data-wk-img="${escapeHtml(imgFile)}">
+            <div><span class="tag-pill tag-pill--amber">${escapeHtml(b.role)}</span><h4 style="margin:3px 0 0;font-family:var(--font-serif);font-size:16px;">${escapeHtml(b.frame)}</h4></div>
+          </div>
+          <p style="margin:0;font-size:12.5px;color:var(--ink-soft);">${escapeHtml(b.playstyle)}</p>
+          <div class="quest-rewards">${(b.mods || []).map((m) => `<span class="tag-pill">${escapeHtml(m)}</span>`).join('')}</div>
+          <div class="quest-rewards">${(b.arcanes || []).map((a) => `<span class="tag-pill tag-pill--olive">${escapeHtml(a)}</span>`).join('')}</div>
+        </article>`;
+    }).join('');
+    const tipsHtml = news.getQuickTips(wState.tipCat).map((t) => (
+      `<article class="paper-card tip-card"><span class="tag-pill tag-pill--terracotta">${escapeHtml(t.category)}</span><h4>${escapeHtml(t.title)}</h4><p>${escapeHtml(t.detail)}</p></article>`
+    )).join('');
+    const wallHtml = assets.get3dCatalog().map((m) => {
+      const isBp = (wState.curioModes[m.id] || 'preview') === 'blueprint';
+      return `
+        <article class="paper-card curio-wall-card">
+          <div class="curio-stage" style="margin-bottom:0;"><img src="${escapeHtml(isBp ? m.blueprintUrl : m.previewUrl)}" alt="${escapeHtml(m.nameZh)}" loading="lazy"></div>
+          <div class="curio-mode-bar" style="margin-bottom:0;">
+            <div><strong>${escapeHtml(m.nameZh)}</strong><div style="font-size:11px;color:var(--ink-muted);">${escapeHtml(m.nameEn)}</div></div>
+            <button type="button" class="btn btn-sm btn-amber" data-wall-toggle="${escapeHtml(m.id)}">${isBp ? '实景渲染' : '工程蓝图'}</button>
+          </div>
+          <p class="curio-desc">${escapeHtml(m.desc)}</p>
+          <div class="quest-rewards"><span class="tag-pill">${formatNumber(m.stats?.triangles || 0)} 面</span><span class="tag-pill">${formatNumber(m.stats?.parts || 0)} 构件</span><span class="tag-pill tag-pill--olive">${m.stats?.watertight ? '水密网格' : '展品'}</span></div>
+        </article>`;
+    }).join('');
+
+    rootEl.innerHTML = `
+      <section data-view="weekly">
+        <div class="section-rule">
+          <div><span class="section-kicker">WEEKLY RITUALS, BUILDS &amp; OROKIN ARCHIVE</span><h2>周常打卡、热门配卡与 3D 器物典藏墙</h2></div>
+          <span class="tag-pill tag-pill--amber">周期 ${escapeHtml(snap.weekKey)} · 每周一 UTC 0:00 重置</span>
+        </div>
+        <div class="weekly-layout">
+          <section class="paper-card side-panel">
+            <div class="side-panel__head"><h3>本周必做清单（${snap.completed}/${snap.total} · ${pct}%）</h3><button type="button" class="btn btn-sm" data-wk-archive>归档本周</button></div>
+            <div class="cycle-progress" style="margin-bottom:12px;"><span style="width:${pct}%"></span></div>
+            <div class="weekly-mini-list">${tasksHtml}</div>
+          </section>
+          <section>
+            <div class="section-rule" style="margin-bottom:12px;"><h3>热门战甲流派配卡</h3><span style="font-size:12px;color:var(--ink-muted);">覆盖生存、辅助、清图与单体爆发</span></div>
+            <div class="builds-grid">${buildsHtml}</div>
+          </section>
+        </div>
+        <div class="section-rule">
+          <h3>紫卡、遗物与交易速查贴士</h3>
+          <div class="pill-group">${TIP_CATS.map((c) => `<button type="button" class="filter-pill${wState.tipCat === c ? ' is-active' : ''}" data-tip-cat="${escapeHtml(c)}">${c === 'all' ? '全部贴士' : escapeHtml(c)}</button>`).join('')}</div>
+        </div>
+        <div class="tips-grid">${tipsHtml}</div>
+        <div class="section-rule"><h3>奥罗金 3D 典藏器物展示墙</h3><span style="font-size:12px;color:var(--ink-muted);">支持每件器物在暖阳 3D 渲染与工程蓝图之间自由切换</span></div>
+        <div class="curio-wall">${wallHtml}</div>
+      </section>`;
+    rootEl.querySelectorAll('img[data-wk-img]').forEach((img) => assets.attachFallback(img, { name: img.dataset.wkFb, img: img.dataset.wkImg }));
+    bindEvents();
+  }
+
+  function bindEvents() {
+    if (bound) return;
+    bound = true;
+    rootEl.addEventListener('input', (e) => { if (e.target.id === 'quest-search') onQuestSearch(e.target.value); });
+    rootEl.addEventListener('change', (e) => {
+      const cb = e.target.closest('input[data-wk-toggle]');
+      if (cb) { weekly.toggle(cb.dataset.wkToggle); renderWeekly(); }
+    });
+    rootEl.addEventListener('click', (e) => {
+      const arc = e.target.closest('[data-quest-arc]');
+      if (arc) { qState.arc = arc.dataset.questArc; renderQuests(); return; }
+      const st = e.target.closest('[data-quest-status]');
+      if (st) { qState.status = st.dataset.questStatus; renderQuests(); return; }
+      const qBtn = e.target.closest('[data-quest-toggle]');
+      if (qBtn) {
+        if (qBtn.dataset.questDone === '1') quests.uncomplete(qBtn.dataset.questToggle);
+        else quests.complete(qBtn.dataset.questToggle, { withPrerequisites: true });
+        renderQuestList();
+        return;
+      }
+      if (e.target.closest('[data-wk-archive]')) { weekly.archiveCurrent(); renderWeekly(); return; }
+      const tip = e.target.closest('[data-tip-cat]');
+      if (tip) { wState.tipCat = tip.dataset.tipCat; renderWeekly(); return; }
+      const wall = e.target.closest('[data-wall-toggle]');
+      if (wall) { const id = wall.dataset.wallToggle; wState.curioModes[id] = wState.curioModes[id] === 'blueprint' ? 'preview' : 'blueprint'; renderWeekly(); }
+    });
+  }
+
+  return { renderQuests, renderWeekly };
+}
