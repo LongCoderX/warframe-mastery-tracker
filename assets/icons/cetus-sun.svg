@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="cetusTitle">
+  <title id="cetusTitle">希图斯 · 昼夜日轮（白昼态）</title>
+  <defs>
+    <linearGradient id="cetusSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FEF3C7"/>
+      <stop offset="100%" stop-color="#FDBA74"/>
+    </linearGradient>
+    <linearGradient id="cetusDisc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE08A"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="32" cy="32" r="28.5" fill="url(#cetusSky)" opacity="0.35"/>
+  <circle cx="32" cy="32" r="28.5" fill="none" stroke="#D97706" stroke-width="1.3" opacity="0.8"/>
+
+  <!-- 太阳圆盘 -->
+  <circle cx="32" cy="32" r="13.5" fill="url(#cetusDisc)"/>
+  <circle cx="32" cy="32" r="13.5" fill="none" stroke="#FFF7ED" stroke-width="1" opacity="0.85"/>
+
+  <!-- 8 道光芒 -->
+  <g stroke="#C2410C" stroke-width="1.8" stroke-linecap="round" opacity="0.9">
+    <path d="M32 11.5v5.6M32 46.9v5.6M11.5 32h5.6M46.9 32h5.6"/>
+    <path d="M17.5 17.5l4 4M42.5 42.5l4 4M46.5 17.5l-4 4M17.5 46.5l4-4" stroke-width="1.2" opacity="0.65"/>
+  </g>
+
+  <!-- 地平线（希图斯远景） -->
+  <path d="M6 44.5c5.5-2.4 9.5-1 14 0 4 1 7.5 1.6 12 0 4.6-1.6 8.4-2 14.5.4" fill="none" stroke="#92400E" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="32" cy="32" r="4.6" fill="#FFFBEB" opacity="0.85"/>
+</svg>

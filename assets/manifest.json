@@ -1,0 +1,548 @@
+{
+  "version": "1.0.0",
+  "verifiedAt": "2026-12-27T09:12:02Z",
+  "brand": "暖阳中继站 · SolRelay",
+  "cdn": {
+    "wfcdImgBase": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/",
+    "wfcdImgFallbackBase": "https://cdn.warframestat.us/img/",
+    "wfmAssetBase": "https://warframe.market/static/assets/",
+    "wfmAssetUsable": false,
+    "wfmAssetNote": "实测 403 (Cloudflare cf-mitigated: challenge)，curl 与真实浏览器 fetch 均被拦截，禁止直链；请改用本地缓存的 icon 字段或 WFCD 图回退。",
+    "jsdelivrImgBase": "https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/img/",
+    "wikiImageApi": "https://wiki.warframe.com/api.php",
+    "wikiImageBase": "https://wiki.warframe.com/images/",
+    "wikiReliability": "实测偶发 TLS 连接失败（curl exit 35，约 1/3 概率），必须实现 2 次重试 + 本地缓存回退。"
+  },
+  "imageStrategy": {
+    "primary": "wfcdImgBase + item.img",
+    "fallback": "wfcdImgFallbackBase + item.img",
+    "tertiary": "jsdelivrImgBase + item.img",
+    "onError": "assets/icons/solrelay-mark.svg（内置占位，永不破图）",
+    "wikiFallback": "Wiki 图偶发 TLS 抖动，需 retry(2) 后回退 assets/generated/* 或纯 CSS 渐变占位"
+  },
+  "featuredItems": [
+    {
+      "name": "Excalibur Prime",
+      "img": "ExcaliburPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/ExcaliburPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/ExcaliburPrime.png",
+      "curationRole": "系列门面 · 暖阳入门符号",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Gauss Prime",
+      "img": "GaussPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/GaussPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/GaussPrime.png",
+      "curationRole": "机动爆发人气担当 · Bento 驾驶舱主角",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Wisp Prime",
+      "img": "WispPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/WispPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/WispPrime.png",
+      "curationRole": "支援法师人气担当 · 编辑流配卡卡头",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Mesa Prime",
+      "img": "MesaPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/MesaPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/MesaPrime.png",
+      "curationRole": "射击流标杆 · 黄金时刻高对比主体",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Sevagoth Prime",
+      "img": "SevagothPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/SevagothPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/SevagothPrime.png",
+      "curationRole": "新世代 Prime · 典藏馆展示位",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Octavia Prime",
+      "img": "OctaviaPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/OctaviaPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/OctaviaPrime.png",
+      "curationRole": "音乐主题 · 社区卡节奏感",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Volt Prime",
+      "img": "VoltPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/VoltPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/VoltPrime.png",
+      "curationRole": "经典新手 Prime · 攻略引路位",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Nova Prime",
+      "img": "NovaPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/NovaPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/NovaPrime.png",
+      "curationRole": "控场经典 · 百科图鉴左栏",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Saryn Prime",
+      "img": "SarynPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/SarynPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/SarynPrime.png",
+      "curationRole": "范围清场热门 · 行情人气榜",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Khora Prime",
+      "img": "KhoraPrime.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": true,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/KhoraPrime.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/KhoraPrime.png",
+      "curationRole": "资源刷取核心 · 每周必做关联",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Dante",
+      "img": "Pagemaster.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": false,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/Pagemaster.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/Pagemaster.png",
+      "curationRole": "版本新星（数据内码名 Pagemaster）",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Kullervo",
+      "img": "PaxDuviricus.png",
+      "group": "warframe",
+      "type": "战甲",
+      "masteryReq": 0,
+      "prime": false,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/PaxDuviricus.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/PaxDuviricus.png",
+      "curationRole": "双衍王境主题（数据内码名 PaxDuviricus）",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    },
+    {
+      "name": "Torid",
+      "img": "Torid.png",
+      "group": "primary",
+      "type": "发射器",
+      "masteryReq": 4,
+      "prime": false,
+      "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/Torid.png",
+      "fallbackUrl": "https://cdn.warframestat.us/img/Torid.png",
+      "curationRole": "感染系热门主武 · 武器画像位",
+      "verified": {
+        "status": 200,
+        "mime": "image/png"
+      }
+    }
+  ],
+  "icons": {
+    "solrelay-mark.svg": {
+      "path": "assets/icons/solrelay-mark.svg",
+      "category": "brand",
+      "title": "暖阳中继站几何日冕莲徽（金琥珀主色）",
+      "usage": "品牌主标识 / favicon / 页头",
+      "format": "svg",
+      "viewBox": "0 0 64 64",
+      "bytes": 2170,
+      "license": "原创手写矢量，无第三方版权"
+    },
+    "cetus-sun.svg": {
+      "path": "assets/icons/cetus-sun.svg",
+      "category": "world",
+      "title": "希图斯昼夜日轮（白昼态）",
+      "usage": "四界周期时钟 · 希图斯 100m日/50m夜",
+      "format": "svg",
+      "viewBox": "0 0 64 64",
+      "bytes": 1501,
+      "license": "原创手写矢量，无第三方版权"
+    },
+    "vallis-thermia.svg": {
+      "path": "assets/icons/vallis-thermia.svg",
+      "category": "world",
+      "title": "奥布山谷热能暖冷（暖双环+温度计）",
+      "usage": "四界周期时钟 · 福尔图娜 6m40s暖/20m冷",
+      "format": "svg",
+      "viewBox": "0 0 64 64",
+      "bytes": 1757,
+      "license": "原创手写矢量，无第三方版权"
+    },
+    "deimos-wyrm.svg": {
+      "path": "assets/icons/deimos-wyrm.svg",
+      "category": "world",
+      "title": "魔胎之境 Fass / Vome 双虫",
+      "usage": "四界周期时钟 · 魔胎之境 100m Fass/50m Vome",
+      "format": "svg",
+      "viewBox": "0 0 64 64",
+      "bytes": 1600,
+      "license": "原创手写矢量，无第三方版权"
+    },
+    "duviri-spiral.svg": {
+      "path": "assets/icons/duviri-spiral.svg",
+      "category": "world",
+      "title": "双衍王境心境螺旋",
+      "usage": "四界周期时钟 · 双衍 2h 螺旋",
+      "format": "svg",
+      "viewBox": "0 0 64 64",
+      "bytes": 1440,
+      "license": "原创手写矢量，无第三方版权"
+    },
+    "ducat-coin.svg": {
+      "path": "assets/icons/ducat-coin.svg",
+      "category": "market",
+      "title": "杜卡德金币",
+      "usage": "垃圾行情五档 · 杜卡德计价",
+      "format": "svg",
+      "viewBox": "0 0 64 64",
+      "bytes": 1509,
+      "license": "原创手写矢量，无第三方版权"
+    },
+    "platinum-gem.svg": {
+      "path": "assets/icons/platinum-gem.svg",
+      "category": "market",
+      "title": "白金宝石",
+      "usage": "行情白金价 · 汇率比价",
+      "format": "svg",
+      "viewBox": "0 0 64 64",
+      "bytes": 1616,
+      "license": "原创手写矢量，无第三方版权"
+    },
+    "baro-prism.svg": {
+      "path": "assets/icons/baro-prism.svg",
+      "category": "market",
+      "title": "奸商棱晶",
+      "usage": "奸商专栏 · 倒计时与库存",
+      "format": "svg",
+      "viewBox": "0 0 64 64",
+      "bytes": 1833,
+      "license": "原创手写矢量，无第三方版权"
+    }
+  },
+  "worldArt": [
+    {
+      "key": "cetus",
+      "name": "希图斯",
+      "cycle": "100m 日 / 50m 夜",
+      "wikiFile": "File:Cetus.png",
+      "url": "https://wiki.warframe.com/images/Cetus.png",
+      "width": 1920,
+      "height": 1080,
+      "mime": "image/png",
+      "verified": {
+        "status": 200,
+        "bytes": 1517125
+      },
+      "licenseNote": "Warframe Wiki 截图，版权属 Digital Extremes；仅可作行情/实况区装饰性引用，建议自托管并标注来源",
+      "thumbUrl": "https://wiki.warframe.com/images/thumb/Cetus.png/1600px-Cetus.png",
+      "thumbWidth": 1600,
+      "thumbVerified": {
+        "status": 200,
+        "bytes": 1869752
+      },
+      "note": "整图 1920x1080 约 1.5MB，推荐用 thumbUrl 省流量"
+    },
+    {
+      "key": "vallis",
+      "name": "奥布山谷",
+      "cycle": "6m40s 暖 / 20m 冷",
+      "wikiFile": "File:Fortuna.png",
+      "url": "https://wiki.warframe.com/images/Fortuna.png",
+      "width": 3840,
+      "height": 2160,
+      "mime": "image/png",
+      "verified": {
+        "status": 200,
+        "bytes": 3954287
+      },
+      "licenseNote": "同上；4K 原图体积较大，前端建议转 1600px 缩略图再引用",
+      "thumbUrl": "https://wiki.warframe.com/images/thumb/Fortuna.png/1600px-Fortuna.png",
+      "thumbWidth": 1600,
+      "thumbVerified": {
+        "status": 200,
+        "bytes": 1925785
+      },
+      "note": "原图 3840x2160 约 3.95MB，必须用 thumbUrl 或进一步转本地 1600px 缩略图"
+    },
+    {
+      "key": "deimos",
+      "name": "魔胎之境",
+      "cycle": "100m Fass / 50m Vome",
+      "wikiFile": "File:DeimosCambionDriftScene.png",
+      "url": "https://wiki.warframe.com/images/DeimosCambionDriftScene.png",
+      "width": 512,
+      "height": 512,
+      "mime": "image/png",
+      "verified": {
+        "status": 200,
+        "bytes": 196719
+      },
+      "licenseNote": "同上",
+      "note": "源图宽度不足 1600，直接使用原图 URL 即可"
+    },
+    {
+      "key": "duviri",
+      "name": "双衍王境",
+      "cycle": "2h 心境螺旋",
+      "wikiFile": "File:Duviri paradox.png",
+      "url": "https://wiki.warframe.com/images/Duviri_paradox.png",
+      "width": 1136,
+      "height": 640,
+      "mime": "image/png",
+      "verified": {
+        "status": 200,
+        "bytes": 355373
+      },
+      "licenseNote": "同上",
+      "note": "源图宽度不足 1600，直接使用原图 URL 即可"
+    }
+  ],
+  "factionArt": [
+    {
+      "key": "grineer",
+      "wikiFile": "File:Grineer.png",
+      "url": "https://wiki.warframe.com/images/Grineer.png",
+      "width": 639,
+      "height": 958,
+      "verified": {
+        "status": 200,
+        "bytes": 903058
+      }
+    },
+    {
+      "key": "corpus",
+      "wikiFile": "File:Corpus.png",
+      "url": "https://wiki.warframe.com/images/Corpus.png",
+      "width": 638,
+      "height": 958,
+      "verified": {
+        "status": 200,
+        "bytes": 867256
+      }
+    },
+    {
+      "key": "infested",
+      "wikiFile": "File:Infested.png",
+      "url": "https://wiki.warframe.com/images/Infested.png",
+      "width": 1920,
+      "height": 1080,
+      "verified": {
+        "status": 200,
+        "bytes": 1496977
+      }
+    },
+    {
+      "key": "conclave",
+      "wikiFile": "File:Conclave.png",
+      "url": "https://wiki.warframe.com/images/Conclave.png",
+      "width": 476,
+      "height": 616,
+      "verified": {
+        "status": 200,
+        "bytes": 306572
+      }
+    }
+  ],
+  "currencyArt": [
+    {
+      "key": "platinum",
+      "wikiFile": "File:Platinum.png",
+      "url": "https://wiki.warframe.com/images/Platinum.png",
+      "width": 64,
+      "height": 64,
+      "verified": {
+        "status": 200,
+        "bytes": 3453
+      }
+    },
+    {
+      "key": "ducats",
+      "wikiFile": "File:Ducats vector(xBlack).png",
+      "url": "https://wiki.warframe.com/images/Ducats_vector%28xBlack%29.png",
+      "width": 2821,
+      "height": 2474,
+      "verified": {
+        "status": 200,
+        "bytes": 137925
+      }
+    }
+  ],
+  "marketAssets": {
+    "source": "market/junk.json + market/baro.json",
+    "junkEntries": 605,
+    "junkWithIcon": 605,
+    "baroEntries": 75,
+    "baroWithIcon": 29,
+    "wfmHostReachable": false,
+    "strategy": "icon 字段为 warframe.market 静态资源，实测 403（Cloudflare 挑战，浏览器同样失败）。前端不得直链；优先用同名物品的 WFCD 图回退，缺失时用 assets/icons/ducat-coin.svg 或 baro-prism.svg 占位。",
+    "slugToWfcdHint": "WFM slug（如 primed_reach）与 WFCD imageName 命名不同，需经 data/market_catalog.json 或 zh.json 映射，勿做字符串推导。"
+  },
+  "generatedArtSlots": [
+    {
+      "id": "hero-cetus-dawn",
+      "path": "assets/generated/hero-cetus-dawn.png",
+      "ratio": "16:9",
+      "recommendedSize": "1376x768",
+      "consumer": [
+        "01-editorial-portal",
+        "index (总览)"
+      ],
+      "scene": "晨曦希图斯 · 奥罗金高塔全景（方案 A 杂志头条 + 总览大厅）",
+      "composition": "超低机位仰拍奥罗金巨型塔尖穿出薄雾，左三分之二是层叠的希图斯市集与绿洲水体，右侧升起暖金晨阳；光束粒子穿过尘埃形成体积光；地平线留 30% 干净天空供报纸头条标题压字。",
+      "prompt": "Golden-hour cinematic wide panorama of an ancient white-and-gold Orokin tower rising above a misty desert oasis settlement market, warm amber sunrise backlight, volumetric sun rays through dust particles, layered sandstone rooftops and shallow turquoise water in the foreground, cinematic 16:9 composition, upper third clean sky reserved for headline typography, soft warm palette of amber gold terracotta and cream, ultra detailed matte painting, no text, no watermark, no logos",
+      "negative": "text, letters, watermark, logo, UI overlay, harsh neon, cold blue tint, dark night",
+      "status": "pending",
+      "existsOnMain": true
+    },
+    {
+      "id": "hero-orokin-relay",
+      "path": "assets/generated/hero-orokin-relay.png",
+      "ratio": "16:9",
+      "recommendedSize": "1376x768",
+      "consumer": [
+        "04-orokin-sunlit-guild",
+        "index (总览)"
+      ],
+      "scene": "暖阳白玉与鎏金奥罗金中继站圣殿（方案 D 圣殿 + 总览）",
+      "composition": "中轴对称的一室透视大殿：白玉大理石地面反光、鎏金细线分割的柱廊、中央悬浮的暖金色日轮装置作为唯一主光源；两侧廊道渐次隐入柔光；左右对称留白便于摆放殿堂导航条目。",
+      "prompt": "Symmetrical interior of a serene Orokin temple hall, ivory white marble floor with delicate gold filigree inlay, tall fluted columns, a floating warm gold sun-disc chandelier as the single light source, soft amber volumetric god rays, shallow reflection on polished marble, calm symmetrical one-point perspective, luxury art-deco elegance, warm ivory cream and champagne gold palette, subtle cool void-blue accent in shadow, cinematic 16:9, ultra detailed, no text, no watermark, no logos",
+      "negative": "text, letters, watermark, logo, crowded figures, harsh shadows, cold clinical white, sci-fi greebles",
+      "status": "pending",
+      "existsOnMain": true
+    },
+    {
+      "id": "hero-foundry-amber",
+      "path": "assets/generated/hero-foundry-amber.png",
+      "ratio": "16:9",
+      "recommendedSize": "1376x768",
+      "consumer": [
+        "02-wiki-encyclopedia",
+        "03-tactical-bento"
+      ],
+      "scene": "琥珀金光天诺铸造台与战甲轮廓（方案 B 百科头图 / 方案 C 驾驶舱）+ 总览",
+      "composition": "三分之三侧机位俯视一张温暖的金属铸造工作台：半成品装甲甲片散落、琥珀色熔金在刻槽中流动、背景是一具未点亮的战甲剪影被暖光勾出轮廓；右下方留出干净暗部放置数据卡片；整体偏低饱和暖褐以配合百科表格可读性。",
+      "prompt": "Overhead three-quarter view of a warm amber-lit armorer workbench, partially assembled sleek armor plating components, molten amber metal flowing along engraved channels, a silhouetted humanoid warframe standing in the soft backlight behind, glowing embers and fine dust motes, brass and copper tooling, dark warm backroom with a low-contrast corner reserved for data cards, cinematic 16:9, ultra detailed, warm brown and honey gold palette, no text, no watermark, no logos",
+      "negative": "text, letters, watermark, logo, gore, bright white background, cluttered busy composition",
+      "status": "pending",
+      "existsOnMain": true
+    },
+    {
+      "id": "hero-solaris-bazaar",
+      "path": "assets/generated/hero-solaris-bazaar.png",
+      "ratio": "16:9",
+      "recommendedSize": "1376x768",
+      "consumer": [
+        "01-editorial-portal (行情)",
+        "04-orokin-sunlit-guild (虚空市集)",
+        "index (总览)"
+      ],
+      "scene": "温暖落日虚空市集与镀金遗物展台（行情 + 奸商专栏）",
+      "composition": "低角度扫过一排悬挂的镀金遗物与发光交易终端，落日从市集尽头穿透帆布顶棚切成条状暖光；前景展台上有打开的遗物与金色碎片，中景是模糊的交易人潮剪影；右侧三分之一为柔和暗部，便于叠加行情数字与奸商倒计时。",
+      "prompt": "Warm sunset bazaar in a distant void market, hanging gilded relics and glowing trade terminals, low angle sweeping across a display stand with opened relic cases and scattered gold shards, sun setting through translucent canvas canopies creating warm striped light beams, blurred trader silhouettes in the midground, soft dark right third reserved for data overlays, cinematic 16:9, warm orange gold and dusty rose palette, ultra detailed matte painting, no text, no watermark, no logos",
+      "negative": "text, letters, watermark, logo, modern storefront, cold blue, harsh fluorescent light",
+      "status": "pending",
+      "existsOnMain": true
+    },
+    {
+      "id": "hero-community-plaza",
+      "path": "assets/generated/hero-community-plaza.png",
+      "ratio": "16:9",
+      "recommendedSize": "1376x768",
+      "consumer": [
+        "05-community-cards",
+        "index (总览)"
+      ],
+      "scene": "暖橘晨光中继站广场天诺集结（方案 E 社区流）",
+      "composition": "广角平视中继站中央广场，晨间暖橘阳从拱形天窗倾泻，数名身披不同色系战甲的身影背对镜头望向同一处升起的日轮，形成聚集的剪影群像；地面湿润反光；天空中上部留白适合放社区口号与胶囊按钮。",
+      "prompt": "Wide eye-level shot of a relay station central plaza at warm orange dawn, tall arched skylights pouring amber sunrise light downward, a small group of armored silhouetted figures seen from behind standing together facing a rising sun emblem, wet reflective polished stone floor, hopeful gathering mood, breathable clean composition with headroom in the upper sky for community headline text, cinematic 16:9, warm orange peach and honey palette, ultra detailed concept art, no text, no watermark, no logos",
+      "negative": "text, letters, watermark, logo, close-up faces, crowded chaotic crowd, night scene, cold blue",
+      "status": "pending",
+      "existsOnMain": true
+    }
+  ],
+  "models3d": {
+    "status": "external-owner",
+    "catalogPath": "assets/3d/catalog.json",
+    "note": "3D 资产由 Role 04 产出于 assets/3d/；本文件不覆盖该目录，AssetResolver 合并读取时以 catalog.json 为准。"
+  }
+}

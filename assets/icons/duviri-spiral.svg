@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="duviriTitle">
+  <title id="duviriTitle">双衍王境 · 心境螺旋</title>
+  <defs>
+    <linearGradient id="spiralG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="50%" stop-color="#D97706"/>
+      <stop offset="100%" stop-color="#7C2D12"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="32" cy="32" r="28.5" fill="none" stroke="#B45309" stroke-width="1.3" opacity="0.75"/>
+
+  <!-- 阿基米德螺旋（外旋入心） -->
+  <path d="M32 32c0-3.6 3.4-6.2 7-5.4 4.9 1.1 7.9 6 6.8 11-1.4 6.5-8.2 10.4-15 8.8-8.6-2-13.8-10.9-11.6-19.8C21.7 16 32 10.2 42.4 12.8 55 15.9 62.4 28.6 59.2 41"
+        fill="none" stroke="url(#spiralG)" stroke-width="2.4" stroke-linecap="round" opacity="0.95"/>
+
+  <!-- 内层螺旋 -->
+  <path d="M32 32c0-2.4 2.3-4.1 4.7-3.6 3.3.8 5.3 4 4.6 7.4-.9 4.4-5.5 7-10 5.9"
+        fill="none" stroke="#A16207" stroke-width="1.4" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- 心核 -->
+  <circle cx="32" cy="32" r="3.6" fill="#FFFBEB"/>
+  <circle cx="32" cy="32" r="3.6" fill="none" stroke="#92400E" stroke-width="1"/>
+
+  <!-- 四个心境刻度 -->
+  <g fill="#B45309" opacity="0.8">
+    <circle cx="32" cy="6.5" r="1.7"/>
+    <circle cx="57.5" cy="32" r="1.7"/>
+    <circle cx="32" cy="57.5" r="1.7"/>
+    <circle cx="6.5" cy="32" r="1.7"/>
+  </g>
+</svg>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="deimosTitle">
+  <title id="deimosTitle">魔胎之境 · Fass 与 Vome 双虫（Vyrm 态）</title>
+  <defs>
+    <linearGradient id="fassG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#B45309"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+    <linearGradient id="vomeG" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0%" stop-color="#7C2D12"/>
+      <stop offset="100%" stop-color="#E8B04B"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="32" cy="32" r="28.5" fill="none" stroke="#92400E" stroke-width="1.3" opacity="0.75"/>
+
+  <!-- 上半：Fass 虫（波状） -->
+  <path d="M13 27c4-6.5 9-6.5 13 0s9 6.5 13 0 9-6.5 12 0" fill="none" stroke="url(#fassG)" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="26" cy="27" r="2.2" fill="#FDE68A"/>
+  <circle cx="38" cy="27" r="2.2" fill="#FDE68A"/>
+
+  <!-- 下半：Vome 虫（波状，反向） -->
+  <path d="M13 37c4 6.5 9 6.5 13 0s9-6.5 13 0 9 6.5 12 0" fill="none" stroke="url(#vomeG)" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="26" cy="37" r="2.2" fill="#7C2D12"/>
+  <circle cx="38" cy="37" r="2.2" fill="#7C2D12"/>
+
+  <!-- 分界符 -->
+  <path d="M10 32h44" stroke="#A16207" stroke-width="1" stroke-dasharray="2 3" opacity="0.6"/>
+
+  <!-- 中心印记 -->
+  <circle cx="32" cy="32" r="5.4" fill="#FFFBEB" stroke="#92400E" stroke-width="1.1" opacity="0.95"/>
+  <path d="M32 29.4v5.2M29.4 32h5.2" stroke="#92400E" stroke-width="1" stroke-linecap="round"/>
+</svg>
