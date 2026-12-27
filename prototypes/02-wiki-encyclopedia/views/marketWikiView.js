@@ -5,9 +5,9 @@ const PAGE_SIZE = 60;
 export function createMarketWikiView({
   el, market, assets, utils, onSelectMarket, onNavigate,
 }) {
-  const { escapeHtml, formatNumber } = utils;
+  const { escapeHtml, formatNumber, safeUrl } = utils;
   const junkState = { tier: 'all', search: '', sort: 'dpp', order: 'desc', page: 1 };
-  const baroState = { search: '', conclusion: 'all', customRate: null, auto: true };
+  const baroState = { search: '', conclusion: 'tradable', customRate: null, auto: true };
   let activeTab = 'junk';
   let rowIndex = new Map();
 
@@ -85,7 +85,8 @@ export function createMarketWikiView({
     const cmp = market.compareBaro(baro, { rate: rateVal, junkSnapshot: junk, auto: baroState.auto });
     const needle = baroState.search.trim().toLowerCase();
     const rows = cmp.rows.filter((r) => {
-      if (baroState.conclusion !== 'all' && r.conclusion !== baroState.conclusion) return false;
+      if (baroState.conclusion === 'tradable' && !r.tradable) return false;
+      if (baroState.conclusion !== 'all' && baroState.conclusion !== 'tradable' && r.conclusion !== baroState.conclusion) return false;
       if (!needle) return true;
       return [r.zh, r.en, r.item].some((v) => String(v || '').toLowerCase().includes(needle));
     });
@@ -94,16 +95,17 @@ export function createMarketWikiView({
     const tbody = rows.length ? rows.map((r, idx) => {
       const k = `b:${idx}`;
       rowIndex.set(k, { kind: 'baro', data: r });
+      const wfmHref = safeUrl(r.wfmUrl);
       return `<tr class="clickable" data-mkt-key="${k}">
         <td><div class="item-cell">
           <img class="item-thumb" data-mkt-thumb="${k}" src="${escapeHtml(assets.resolveMarketIcon(r))}" alt="" loading="lazy">
-          <div><div class="item-name-zh">${escapeHtml(r.zh || r.en || r.item)}</div><div class="item-name-en">${escapeHtml(r.en || '')}</div></div>
+          <div><div class="item-name-zh">${escapeHtml(r.zh || r.en || r.item)}${r.tradable ? ' <span class="badge badge-done" style="font-size:10px">可交易</span>' : ''}</div><div class="item-name-en">${escapeHtml(r.en || '')}</div></div>
         </div></td>
         <td class="num-col">${formatNumber(r.ducats)}</td>
-        <td class="num-col">${r.coinCost != null ? `${r.coinCost}p` : '—'}</td>
-        <td class="num-col">${r.platCost != null ? `${r.platCost}p` : '—'}</td>
-        <td class="num-col">${r.criticalRate != null ? r.criticalRate : '—'}</td>
-        <td><span class="badge ${CONCLUSION_BADGE[r.conclusion] || 'badge-neutral'}">${escapeHtml(r.conclusionLabel)}</span></td>
+        <td class="num-col">${r.coinCost != null ? `${formatNumber(r.coinCost, 1)}p` : '—'}</td>
+        <td class="num-col">${r.platCost != null ? `${formatNumber(r.platCost, 1)}p` : '—'}</td>
+        <td class="num-col">${r.criticalRate != null ? formatNumber(r.criticalRate, 2) : '—'}</td>
+        <td><span class="badge ${CONCLUSION_BADGE[r.conclusion] || 'badge-neutral'}">${escapeHtml(r.conclusionLabel)}</span>${wfmHref ? ` <a class="btn" style="padding:2px 7px;font-size:11px;margin-left:4px" href="${escapeHtml(wfmHref)}" target="_blank" rel="noopener noreferrer">WFM ↗</a>` : ''}</td>
       </tr>`;
     }).join('') : '<tr><td colspan="6" class="loading-state">没有匹配的巴罗商品</td></tr>';
 
@@ -124,9 +126,10 @@ export function createMarketWikiView({
       <div class="toolbar">
         <input type="search" data-mkt-bsearch value="${escapeHtml(baroState.search)}" placeholder="搜索巴罗库存商品…">
         <select data-mkt-bconc aria-label="按比价结论筛选">
-          <option value="all"${baroState.conclusion === 'all' ? ' selected' : ''}>全部结论 (${cmp.rows.length})</option>
+          <option value="tradable"${baroState.conclusion === 'tradable' ? ' selected' : ''}>仅可交易 (${cmp.summary.tradable})</option>
           <option value="coin"${baroState.conclusion === 'coin' ? ' selected' : ''}>币买更省 (${cmp.summary.coin})</option>
           <option value="plat"${baroState.conclusion === 'plat' ? ' selected' : ''}>白金更省 (${cmp.summary.plat})</option>
+          <option value="all"${baroState.conclusion === 'all' ? ' selected' : ''}>全部库存 (${cmp.rows.length})</option>
           <option value="unknown"${baroState.conclusion === 'unknown' ? ' selected' : ''}>不可交易 (${cmp.summary.unknown})</option>
         </select>
       </div>

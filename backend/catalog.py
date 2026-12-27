@@ -104,6 +104,11 @@ class CatalogRepository:
         return self._zh_by_ref
 
     def zh_name(self, uid: str, en_name: str, wfm_item: dict | None = None) -> str:
+        # Prefer official Warframe Market international zh-hans community name first.
+        if wfm_item:
+            wfm_zh = ((((wfm_item.get("i18n") or {}).get("zh-hans") or {}).get("name")) or "").strip()
+            if wfm_zh:
+                return wfm_zh
         zh_raw = self.load_zh()
         for key in (uid, self.norm_ref(uid)):
             entry = zh_raw.get(key)

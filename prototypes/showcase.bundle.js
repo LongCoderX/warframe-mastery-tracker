@@ -754,8 +754,14 @@
             conclusion = resolvedRate > criticalRate ? "coin" : "plat";
         }
         const savings = coinCost != null && platCost != null ? platCost - coinCost : null;
+        const slug = String(item.slug || "").trim();
+        const tradable = Boolean(slug);
+        const wfmUrl = tradable ? `https://warframe.market/zh-hans/items/${encodeURIComponent(slug)}` : "";
         return {
           ...item,
+          slug,
+          tradable,
+          wfmUrl,
           coinCost: coinCost == null ? null : Math.round(coinCost * 100) / 100,
           platCost,
           criticalRate: criticalRate == null ? null : Math.round(criticalRate * 100) / 100,
@@ -765,15 +771,32 @@
             coin: "币买更省",
             plat: "白金更省",
             even: "两者相当",
-            unknown: "无法比较"
+            unknown: "不可交易"
           }[conclusion]
         };
       });
-      const summary = { coin: 0, plat: 0, even: 0, unknown: 0 };
+      rows.sort((a, b) => Number(b.tradable) - Number(a.tradable) || (b.savings ?? -9999) - (a.savings ?? -9999));
+      const summary = { coin: 0, plat: 0, even: 0, unknown: 0, tradable: 0 };
       rows.forEach((row) => {
         summary[row.conclusion] += 1;
+        if (row.tradable)
+          summary.tradable += 1;
       });
       return { rate: resolvedRate, auto, rows, summary };
+    }
+    getTopTradableBaro(baro, { rate = null, junkSnapshot = null, limit = 5 } = {}) {
+      const cmp = this.compareBaro(baro, {
+        rate,
+        junkSnapshot,
+        auto: !(Number(rate) > 0)
+      });
+      const tradablePriced = cmp.rows.filter((r) => r.tradable && r.platCost != null && r.ducats > 0);
+      const coinDeals = tradablePriced.filter((r) => (r.savings ?? -1) > 0);
+      const pool = coinDeals.length >= limit ? coinDeals : tradablePriced;
+      return {
+        ...cmp,
+        rows: pool.slice(0, limit)
+      };
     }
   }
 
@@ -1257,6 +1280,31 @@
     const ts = Date.parse(snapshot?.fetchedAt || "");
     return Number.isFinite(ts) && nowMs - ts < FRESH_TTL_MS;
   }
+  function hasCjkText(value) {
+    return /[\u4e00-\u9fff]/.test(String(value || ""));
+  }
+  function baroLocalizedRatio(snapshot) {
+    const tradable = (snapshot?.inventory || []).filter((it) => it?.slug);
+    if (!tradable.length)
+      return 0;
+    const localized = tradable.filter((it) => hasCjkText(it.zh)).length;
+    return localized / tradable.length;
+  }
+  function pickBetterSnapshot(cached, embedded, { checkBaroLocale = false } = {}) {
+    if (!cached)
+      return embedded || null;
+    if (!embedded)
+      return cached;
+    if (checkBaroLocale) {
+      const cachedRatio = baroLocalizedRatio(cached);
+      const embRatio = baroLocalizedRatio(embedded);
+      if (embRatio > cachedRatio + 0.2)
+        return embedded;
+    }
+    const cTs = Date.parse(cached?.fetchedAt || "") || 0;
+    const eTs = Date.parse(embedded?.fetchedAt || "") || 0;
+    return eTs > cTs ? embedded : cached;
+  }
   async function createAppContainer(options = {}) {
     const basePath = String(options.basePath ?? "../../").replace(/\/?$/, "/");
     const win = options.win || globalThis.window || globalThis;
@@ -1294,20 +1342,14 @@
       items: initialData.items,
       win
     });
-    let junk = market.getJunkSnapshot();
-    if (!junk && embedded?.junk) {
-      market.ingestJunk(embedded.junk);
-      junk = embedded.junk;
-      repo.sources.junk = "cached";
-    } else if (junk) {
+    let junk = pickBetterSnapshot(market.getJunkSnapshot(), embedded?.junk);
+    if (junk) {
+      market.ingestJunk(junk);
       repo.sources.junk = "cached";
     }
-    let baro = market.getBaroSnapshot();
-    if (!baro && embedded?.baro) {
-      market.ingestBaro(embedded.baro);
-      baro = embedded.baro;
-      repo.sources.baro = "cached";
-    } else if (baro) {
+    let baro = pickBetterSnapshot(market.getBaroSnapshot(), embedded?.baro, { checkBaroLocale: true });
+    if (baro) {
+      market.ingestBaro(baro);
       repo.sources.baro = "cached";
     }
     const cachedWorld = storage.get("worldState.last", null);

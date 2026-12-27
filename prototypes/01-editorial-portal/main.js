@@ -135,6 +135,14 @@ async function bootstrap() {
     }
   }
 
+  window.addEventListener('solrelay:data-updated', (e) => {
+    if (e?.detail) {
+      lastSnapshot = e.detail;
+      headerView.render(lastSnapshot);
+      renderActiveChannel();
+    }
+  });
+
   window.addEventListener('hashchange', () => {
     const next = readHashChannel();
     if (next !== activeChannel) {

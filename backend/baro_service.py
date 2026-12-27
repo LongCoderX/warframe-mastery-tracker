@@ -82,9 +82,14 @@ class BaroService:
             return data if isinstance(data, list) else []
 
         data, _, _ = self._cache.get_or_fetch(
-            "wfm_items_v2",
+            "wfm_items_v2_zh",
             self._config.ttl_wfm_items,
-            lambda: parse(self._wfm.get_json(self._config.wm_base + "/v2/items")),
+            lambda: parse(
+                self._wfm.get_json(
+                    self._config.wm_base + "/v2/items",
+                    headers={"Language": "zh-hans"},
+                )
+            ),
             force=force,
         )
         return data if isinstance(data, list) else []
@@ -123,6 +128,8 @@ class BaroService:
                     note = "WFM 暂无在线卖单"
         else:
             note = "WFM 无可交易条目"
+        slug = (wfm_item or {}).get("slug") or ""
+        tradable = bool(slug and SAFE_SLUG_RE.match(slug))
         return {
             "item": name,
             "en": self._catalog.wfm_item_name(wfm_item) if wfm_item else name,
@@ -130,7 +137,9 @@ class BaroService:
             "uniqueName": uid,
             "ducats": _to_int(entry.get("ducats"), 0),
             "credits": _to_int(entry.get("credits"), 0),
-            "slug": (wfm_item or {}).get("slug") or "",
+            "slug": slug,
+            "tradable": tradable,
+            "wfmUrl": f"https://warframe.market/zh-hans/items/{urllib.parse.quote(slug, safe='')}" if tradable else "",
             "icon": self._catalog.wfm_item_icon(wfm_item),
             "market": market,
             "marketNote": note,

@@ -21,11 +21,7 @@ export function createCommunityFeedView(deps) {
     const featured = assets.getFeaturedItems().slice(0, 5);
     const models3d = assets.get3dCatalog();
 
-    const compared = market.compareBaro(baro, { auto: true, junkSnapshot: junk });
-    const topBaro = [...compared.rows]
-      .filter((r) => r.platCost != null && r.ducats > 0)
-      .sort((a, b) => (b.savings ?? -999) - (a.savings ?? -999))
-      .slice(0, 5);
+    const topBaro = market.getTopTradableBaro(baro, { junkSnapshot: junk, limit: 5 }).rows;
     const goldJunk = market.filterJunk(junk, { tier: 'gold', sort: 'wa', order: 'asc' }).items.slice(0, 5);
     const heroUrl = esc(assets.resolveGenerated('hero-community-plaza'));
 
@@ -42,14 +38,21 @@ export function createCommunityFeedView(deps) {
         const saveText = row.savings != null
           ? (row.savings >= 0 ? `币买省 ${utils.formatNumber(row.savings, 1)}P` : `白金省 ${utils.formatNumber(Math.abs(row.savings), 1)}P`)
           : row.conclusionLabel;
-        return `<button type="button" class="rank-row" data-jump-route="baro">
+        const wfmHref = utils.safeUrl(row.wfmUrl);
+        return `<div class="rank-row" style="cursor:pointer" data-jump-route="baro">
           <span class="rank-num ${rankCls(idx)}">${idx + 1}</span>
           <img class="rank-thumb" src="${esc(assets.resolveMarketIcon(row))}" alt="${esc(row.zh || row.en)}" data-fb-label="${esc(row.zh || row.en)}" />
-          <div class="rank-body"><div class="rank-title">${esc(row.zh || row.en)}</div><div class="rank-meta mono"><span>${utils.formatNumber(row.ducats)}D</span><span>·</span><span>市场 ${utils.formatNumber(row.platCost)}P</span></div></div>
-          <div class="rank-right"><span class="badge ${row.conclusion === 'coin' ? 'badge-green' : 'badge-amber'}">${esc(saveText)}</span></div>
-        </button>`;
+          <div class="rank-body">
+            <div class="rank-title">${esc(row.zh || row.en)} <span class="badge badge-green" style="font-size:10.5px;padding:1px 6px;vertical-align:middle">可交易</span></div>
+            <div class="rank-meta mono"><span>${esc(row.en || '')}</span><span>·</span><span>${utils.formatNumber(row.ducats)}D</span><span>·</span><span>市场 ${utils.formatNumber(row.platCost)}P</span></div>
+          </div>
+          <div class="rank-right" style="display:flex;align-items:center;gap:6px">
+            <span class="badge ${row.conclusion === 'coin' ? 'badge-green' : 'badge-amber'}">${esc(saveText)}</span>
+            ${wfmHref ? `<a class="btn-ghost" style="padding:3px 8px;font-size:11.5px;text-decoration:none" href="${esc(wfmHref)}" target="_blank" rel="noopener noreferrer" data-stop-jump="1">WFM ↗</a>` : ''}
+          </div>
+        </div>`;
       }).join('')
-      : '<div class="section-sub">暂无巴罗库存数据，点击右上角刷新同步。</div>';
+      : '<div class="section-sub">暂无可交易巴罗库存数据，点击右上角刷新同步。</div>';
 
     const junkRowsHtml = goldJunk.length
       ? goldJunk.map((row, idx) => `<button type="button" class="rank-row" data-jump-gold="1">
@@ -116,7 +119,7 @@ export function createCommunityFeedView(deps) {
       ${featured.length ? `<section class="featured-strip" aria-label="人气装备精选">${featuredHtml}</section>` : ''}
       <section class="two-col-grid">
         <div class="card">
-          <div class="section-head"><div><div class="section-kicker">BARO HOT DEALS</div><h2 class="section-title">今日巴罗最值 Top 5</h2></div><button type="button" class="btn-pill" data-jump-route="baro">全部比价</button></div>
+          <div class="section-head"><div><div class="section-kicker">BARO HOT DEALS · 国际服中文 / 可交易</div><h2 class="section-title">今日巴罗可交易最值 Top 5</h2></div><button type="button" class="btn-pill" data-jump-route="baro">全部比价</button></div>
           <div class="rank-list">${baroRowsHtml}</div>
         </div>
         <div class="card">
@@ -143,6 +146,7 @@ export function createCommunityFeedView(deps) {
     mountEl.querySelectorAll('img[data-fb-label]').forEach((img) => assets.attachFallback(img, img.dataset.fbLabel));
 
     mountEl.onclick = (event) => {
+      if (event.target.closest('[data-stop-jump]')) return;
       const feat = event.target.closest('[data-featured-item]');
       if (feat) return feat.dataset.featuredItem ? onOpenItem(feat.dataset.featuredItem) : onNavigate('arsenal');
       const openBtn = event.target.closest('[data-open-item]');

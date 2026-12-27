@@ -16,6 +16,30 @@ function isFreshSnapshot(snapshot, nowMs) {
   return Number.isFinite(ts) && (nowMs - ts) < FRESH_TTL_MS;
 }
 
+function hasCjkText(value) {
+  return /[\u4e00-\u9fff]/.test(String(value || ''));
+}
+
+function baroLocalizedRatio(snapshot) {
+  const tradable = (snapshot?.inventory || []).filter((it) => it?.slug);
+  if (!tradable.length) return 0;
+  const localized = tradable.filter((it) => hasCjkText(it.zh)).length;
+  return localized / tradable.length;
+}
+
+function pickBetterSnapshot(cached, embedded, { checkBaroLocale = false } = {}) {
+  if (!cached) return embedded || null;
+  if (!embedded) return cached;
+  if (checkBaroLocale) {
+    const cachedRatio = baroLocalizedRatio(cached);
+    const embRatio = baroLocalizedRatio(embedded);
+    if (embRatio > cachedRatio + 0.2) return embedded;
+  }
+  const cTs = Date.parse(cached?.fetchedAt || '') || 0;
+  const eTs = Date.parse(embedded?.fetchedAt || '') || 0;
+  return eTs > cTs ? embedded : cached;
+}
+
 export async function createAppContainer(options = {}) {
   const basePath = String(options.basePath ?? '../../').replace(/\/?$/, '/');
   const win = options.win || globalThis.window || globalThis;
@@ -62,22 +86,16 @@ export async function createAppContainer(options = {}) {
     win,
   });
 
-  // Seed market instantly from localStorage or embedded snapshot (zero network wait!).
-  let junk = market.getJunkSnapshot();
-  if (!junk && embedded?.junk) {
-    market.ingestJunk(embedded.junk);
-    junk = embedded.junk;
-    repo.sources.junk = 'cached';
-  } else if (junk) {
+  // Seed market instantly from localStorage or embedded snapshot (upgrading stale/English cache automatically).
+  let junk = pickBetterSnapshot(market.getJunkSnapshot(), embedded?.junk);
+  if (junk) {
+    market.ingestJunk(junk);
     repo.sources.junk = 'cached';
   }
 
-  let baro = market.getBaroSnapshot();
-  if (!baro && embedded?.baro) {
-    market.ingestBaro(embedded.baro);
-    baro = embedded.baro;
-    repo.sources.baro = 'cached';
-  } else if (baro) {
+  let baro = pickBetterSnapshot(market.getBaroSnapshot(), embedded?.baro, { checkBaroLocale: true });
+  if (baro) {
+    market.ingestBaro(baro);
     repo.sources.baro = 'cached';
   }
 

@@ -128,6 +128,14 @@ async function bootstrap() {
   topView.setSourceStatus(snapshot);
   renderAll();
 
+  window.addEventListener('solrelay:data-updated', (e) => {
+    if (e?.detail) {
+      snapshot = e.detail;
+      topView.setSourceStatus(snapshot);
+      renderAll();
+    }
+  });
+
   window.addEventListener('hashchange', () => {
     const next = location.hash.slice(1);
     if (ROUTES.has(next) && next !== currentRoute) navigate(next);

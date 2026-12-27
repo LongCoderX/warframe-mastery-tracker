@@ -85,20 +85,45 @@ export class MarketService {
         else conclusion = resolvedRate > criticalRate ? 'coin' : 'plat';
       }
       const savings = coinCost != null && platCost != null ? platCost - coinCost : null;
+      const slug = String(item.slug || '').trim();
+      const tradable = Boolean(slug);
+      const wfmUrl = tradable ? `https://warframe.market/zh-hans/items/${encodeURIComponent(slug)}` : '';
       return {
         ...item,
+        slug,
+        tradable,
+        wfmUrl,
         coinCost: coinCost == null ? null : Math.round(coinCost * 100) / 100,
         platCost,
         criticalRate: criticalRate == null ? null : Math.round(criticalRate * 100) / 100,
         savings: savings == null ? null : Math.round(savings * 100) / 100,
         conclusion,
         conclusionLabel: {
-          coin: '币买更省', plat: '白金更省', even: '两者相当', unknown: '无法比较',
+          coin: '币买更省', plat: '白金更省', even: '两者相当', unknown: '不可交易',
         }[conclusion],
       };
     });
-    const summary = { coin: 0, plat: 0, even: 0, unknown: 0 };
-    rows.forEach((row) => { summary[row.conclusion] += 1; });
+    rows.sort((a, b) => Number(b.tradable) - Number(a.tradable) || ((b.savings ?? -9999) - (a.savings ?? -9999)));
+    const summary = { coin: 0, plat: 0, even: 0, unknown: 0, tradable: 0 };
+    rows.forEach((row) => {
+      summary[row.conclusion] += 1;
+      if (row.tradable) summary.tradable += 1;
+    });
     return { rate: resolvedRate, auto, rows, summary };
+  }
+
+  getTopTradableBaro(baro, { rate = null, junkSnapshot = null, limit = 5 } = {}) {
+    const cmp = this.compareBaro(baro, {
+      rate,
+      junkSnapshot,
+      auto: !(Number(rate) > 0),
+    });
+    const tradablePriced = cmp.rows.filter((r) => r.tradable && r.platCost != null && r.ducats > 0);
+    const coinDeals = tradablePriced.filter((r) => (r.savings ?? -1) > 0);
+    const pool = coinDeals.length >= limit ? coinDeals : tradablePriced;
+    return {
+      ...cmp,
+      rows: pool.slice(0, limit),
+    };
   }
 }

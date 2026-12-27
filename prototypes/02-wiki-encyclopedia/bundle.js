@@ -754,8 +754,14 @@
             conclusion = resolvedRate > criticalRate ? "coin" : "plat";
         }
         const savings = coinCost != null && platCost != null ? platCost - coinCost : null;
+        const slug = String(item.slug || "").trim();
+        const tradable = Boolean(slug);
+        const wfmUrl = tradable ? `https://warframe.market/zh-hans/items/${encodeURIComponent(slug)}` : "";
         return {
           ...item,
+          slug,
+          tradable,
+          wfmUrl,
           coinCost: coinCost == null ? null : Math.round(coinCost * 100) / 100,
           platCost,
           criticalRate: criticalRate == null ? null : Math.round(criticalRate * 100) / 100,
@@ -765,15 +771,32 @@
             coin: "币买更省",
             plat: "白金更省",
             even: "两者相当",
-            unknown: "无法比较"
+            unknown: "不可交易"
           }[conclusion]
         };
       });
-      const summary = { coin: 0, plat: 0, even: 0, unknown: 0 };
+      rows.sort((a, b) => Number(b.tradable) - Number(a.tradable) || (b.savings ?? -9999) - (a.savings ?? -9999));
+      const summary = { coin: 0, plat: 0, even: 0, unknown: 0, tradable: 0 };
       rows.forEach((row) => {
         summary[row.conclusion] += 1;
+        if (row.tradable)
+          summary.tradable += 1;
       });
       return { rate: resolvedRate, auto, rows, summary };
+    }
+    getTopTradableBaro(baro, { rate = null, junkSnapshot = null, limit = 5 } = {}) {
+      const cmp = this.compareBaro(baro, {
+        rate,
+        junkSnapshot,
+        auto: !(Number(rate) > 0)
+      });
+      const tradablePriced = cmp.rows.filter((r) => r.tradable && r.platCost != null && r.ducats > 0);
+      const coinDeals = tradablePriced.filter((r) => (r.savings ?? -1) > 0);
+      const pool = coinDeals.length >= limit ? coinDeals : tradablePriced;
+      return {
+        ...cmp,
+        rows: pool.slice(0, limit)
+      };
     }
   }
 
@@ -1257,6 +1280,31 @@
     const ts = Date.parse(snapshot?.fetchedAt || "");
     return Number.isFinite(ts) && nowMs - ts < FRESH_TTL_MS;
   }
+  function hasCjkText(value) {
+    return /[\u4e00-\u9fff]/.test(String(value || ""));
+  }
+  function baroLocalizedRatio(snapshot) {
+    const tradable = (snapshot?.inventory || []).filter((it) => it?.slug);
+    if (!tradable.length)
+      return 0;
+    const localized = tradable.filter((it) => hasCjkText(it.zh)).length;
+    return localized / tradable.length;
+  }
+  function pickBetterSnapshot(cached, embedded, { checkBaroLocale = false } = {}) {
+    if (!cached)
+      return embedded || null;
+    if (!embedded)
+      return cached;
+    if (checkBaroLocale) {
+      const cachedRatio = baroLocalizedRatio(cached);
+      const embRatio = baroLocalizedRatio(embedded);
+      if (embRatio > cachedRatio + 0.2)
+        return embedded;
+    }
+    const cTs = Date.parse(cached?.fetchedAt || "") || 0;
+    const eTs = Date.parse(embedded?.fetchedAt || "") || 0;
+    return eTs > cTs ? embedded : cached;
+  }
   async function createAppContainer(options = {}) {
     const basePath = String(options.basePath ?? "../../").replace(/\/?$/, "/");
     const win = options.win || globalThis.window || globalThis;
@@ -1294,20 +1342,14 @@
       items: initialData.items,
       win
     });
-    let junk = market.getJunkSnapshot();
-    if (!junk && embedded?.junk) {
-      market.ingestJunk(embedded.junk);
-      junk = embedded.junk;
-      repo.sources.junk = "cached";
-    } else if (junk) {
+    let junk = pickBetterSnapshot(market.getJunkSnapshot(), embedded?.junk);
+    if (junk) {
+      market.ingestJunk(junk);
       repo.sources.junk = "cached";
     }
-    let baro = market.getBaroSnapshot();
-    if (!baro && embedded?.baro) {
-      market.ingestBaro(embedded.baro);
-      baro = embedded.baro;
-      repo.sources.baro = "cached";
-    } else if (baro) {
+    let baro = pickBetterSnapshot(market.getBaroSnapshot(), embedded?.baro, { checkBaroLocale: true });
+    if (baro) {
+      market.ingestBaro(baro);
       repo.sources.baro = "cached";
     }
     const cachedWorld = storage.get("worldState.last", null);
@@ -2281,9 +2323,9 @@
     onSelectMarket,
     onNavigate
   }) {
-    const { escapeHtml, formatNumber } = utils;
+    const { escapeHtml, formatNumber, safeUrl } = utils;
     const junkState = { tier: "all", search: "", sort: "dpp", order: "desc", page: 1 };
-    const baroState = { search: "", conclusion: "all", customRate: null, auto: true };
+    const baroState = { search: "", conclusion: "tradable", customRate: null, auto: true };
     let activeTab = "junk";
     let rowIndex = new Map;
     function renderJunk() {
@@ -2358,7 +2400,9 @@
       const cmp = market.compareBaro(baro, { rate: rateVal, junkSnapshot: junk, auto: baroState.auto });
       const needle = baroState.search.trim().toLowerCase();
       const rows = cmp.rows.filter((r) => {
-        if (baroState.conclusion !== "all" && r.conclusion !== baroState.conclusion)
+        if (baroState.conclusion === "tradable" && !r.tradable)
+          return false;
+        if (baroState.conclusion !== "all" && baroState.conclusion !== "tradable" && r.conclusion !== baroState.conclusion)
           return false;
         if (!needle)
           return true;
@@ -2368,16 +2412,17 @@
       const tbody = rows.length ? rows.map((r, idx) => {
         const k = `b:${idx}`;
         rowIndex.set(k, { kind: "baro", data: r });
+        const wfmHref = safeUrl(r.wfmUrl);
         return `<tr class="clickable" data-mkt-key="${k}">
         <td><div class="item-cell">
           <img class="item-thumb" data-mkt-thumb="${k}" src="${escapeHtml(assets.resolveMarketIcon(r))}" alt="" loading="lazy">
-          <div><div class="item-name-zh">${escapeHtml(r.zh || r.en || r.item)}</div><div class="item-name-en">${escapeHtml(r.en || "")}</div></div>
+          <div><div class="item-name-zh">${escapeHtml(r.zh || r.en || r.item)}${r.tradable ? ' <span class="badge badge-done" style="font-size:10px">可交易</span>' : ""}</div><div class="item-name-en">${escapeHtml(r.en || "")}</div></div>
         </div></td>
         <td class="num-col">${formatNumber(r.ducats)}</td>
-        <td class="num-col">${r.coinCost != null ? `${r.coinCost}p` : "—"}</td>
-        <td class="num-col">${r.platCost != null ? `${r.platCost}p` : "—"}</td>
-        <td class="num-col">${r.criticalRate != null ? r.criticalRate : "—"}</td>
-        <td><span class="badge ${CONCLUSION_BADGE[r.conclusion] || "badge-neutral"}">${escapeHtml(r.conclusionLabel)}</span></td>
+        <td class="num-col">${r.coinCost != null ? `${formatNumber(r.coinCost, 1)}p` : "—"}</td>
+        <td class="num-col">${r.platCost != null ? `${formatNumber(r.platCost, 1)}p` : "—"}</td>
+        <td class="num-col">${r.criticalRate != null ? formatNumber(r.criticalRate, 2) : "—"}</td>
+        <td><span class="badge ${CONCLUSION_BADGE[r.conclusion] || "badge-neutral"}">${escapeHtml(r.conclusionLabel)}</span>${wfmHref ? ` <a class="btn" style="padding:2px 7px;font-size:11px;margin-left:4px" href="${escapeHtml(wfmHref)}" target="_blank" rel="noopener noreferrer">WFM ↗</a>` : ""}</td>
       </tr>`;
       }).join("") : '<tr><td colspan="6" class="loading-state">没有匹配的巴罗商品</td></tr>';
       return `
@@ -2397,9 +2442,10 @@
       <div class="toolbar">
         <input type="search" data-mkt-bsearch value="${escapeHtml(baroState.search)}" placeholder="搜索巴罗库存商品…">
         <select data-mkt-bconc aria-label="按比价结论筛选">
-          <option value="all"${baroState.conclusion === "all" ? " selected" : ""}>全部结论 (${cmp.rows.length})</option>
+          <option value="tradable"${baroState.conclusion === "tradable" ? " selected" : ""}>仅可交易 (${cmp.summary.tradable})</option>
           <option value="coin"${baroState.conclusion === "coin" ? " selected" : ""}>币买更省 (${cmp.summary.coin})</option>
           <option value="plat"${baroState.conclusion === "plat" ? " selected" : ""}>白金更省 (${cmp.summary.plat})</option>
+          <option value="all"${baroState.conclusion === "all" ? " selected" : ""}>全部库存 (${cmp.rows.length})</option>
           <option value="unknown"${baroState.conclusion === "unknown" ? " selected" : ""}>不可交易 (${cmp.summary.unknown})</option>
         </select>
       </div>
@@ -3193,6 +3239,11 @@
     mainEl.addEventListener("input", (ev) => activeWorkspace()?.handleInput?.(ev));
     mainEl.addEventListener("change", (ev) => activeWorkspace()?.handleChange?.(ev));
     backdropEl.addEventListener("click", closeDrawers);
+    window.addEventListener("solrelay:data-updated", (e) => {
+      if (e?.detail?.worldState)
+        state.worldSnapshot = e.detail.worldState;
+      renderAll();
+    });
     renderAll();
     setInterval(() => {
       views.inspector.updateCycles();

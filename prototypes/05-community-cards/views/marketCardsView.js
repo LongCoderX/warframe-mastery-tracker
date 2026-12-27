@@ -11,7 +11,7 @@ export function createMarketCardsView(deps) {
   const { market, assets, utils, getSnapshot, onNavigate } = deps;
   const esc = utils.escapeHtml;
   const junkState = { tier: 'all', search: '', sort: 'dpp', order: 'desc', limit: PAGE_SIZE };
-  const baroState = { filter: 'all', search: '', rate: null };
+  const baroState = { filter: 'tradable', search: '', rate: null };
 
   const attachFallbacks = (root) => {
     root.querySelectorAll('img[data-fb-mkt]').forEach((img) => assets.attachFallback(img, img.dataset.fbMkt));
@@ -96,23 +96,28 @@ export function createMarketCardsView(deps) {
     const compared = market.compareBaro(baro, { rate: activeRate, junkSnapshot: junk });
     const needle = baroState.search.trim().toLowerCase();
     const rows = compared.rows.filter((r) => {
-      if (baroState.filter !== 'all' && r.conclusion !== baroState.filter) return false;
+      if (baroState.filter === 'tradable' && !r.tradable) return false;
+      if (baroState.filter !== 'all' && baroState.filter !== 'tradable' && r.conclusion !== baroState.filter) return false;
       return !needle || [r.zh, r.en, r.item].some((f) => String(f || '').toLowerCase().includes(needle));
     });
     const badgeOf = (c) => ({ coin: 'badge-green', plat: 'badge-rose', even: 'badge-amber', unknown: 'badge-muted' }[c] || 'badge-muted');
 
-    const rowsHtml = rows.map((r) => `<div class="market-row">
+    const rowsHtml = rows.map((r) => {
+      const wfmHref = utils.safeUrl(r.wfmUrl);
+      return `<div class="market-row">
       <img class="rank-thumb" src="${esc(assets.resolveMarketIcon(r))}" alt="${esc(r.zh || r.en)}" data-fb-mkt="${esc(r.zh || r.en)}" loading="lazy" />
       <div class="rank-body">
-        <div class="rank-title">${esc(r.zh || r.en)}</div>
-        <div class="rank-meta mono"><span>${utils.formatNumber(r.ducats)} 杜卡德</span><span>·</span><span>${utils.formatNumber(r.credits)} 星币</span>${r.criticalRate != null ? `<span>· 临界 ${r.criticalRate} D/P</span>` : ''}</div>
+        <div class="rank-title">${esc(r.zh || r.en)} ${r.tradable ? '<span class="badge badge-green" style="font-size:10.5px;padding:1px 6px">可交易</span>' : ''}</div>
+        <div class="rank-meta mono"><span>${esc(r.en || '')}</span><span>·</span><span>${utils.formatNumber(r.ducats)} 杜卡德</span><span>·</span><span>${utils.formatNumber(r.credits)} 星币</span>${r.criticalRate != null ? `<span>· 临界 ${utils.formatNumber(r.criticalRate, 2)} D/P</span>` : ''}</div>
       </div>
       <div class="market-metrics mono">
-        <div class="metric-cell"><div class="metric-label">币买折算</div><div class="metric-val">${r.coinCost != null ? `${r.coinCost}P` : '—'}</div></div>
-        <div class="metric-cell"><div class="metric-label">市场最低</div><div class="metric-val">${r.platCost != null ? `${r.platCost}P` : '不可交易'}</div></div>
-        <span class="badge ${badgeOf(r.conclusion)}">${esc(r.conclusionLabel)}${r.savings != null ? ` (${r.savings >= 0 ? '+' : ''}${r.savings}P)` : ''}</span>
+        <div class="metric-cell"><div class="metric-label">币买折算</div><div class="metric-val">${r.coinCost != null ? `${utils.formatNumber(r.coinCost, 1)}P` : '—'}</div></div>
+        <div class="metric-cell"><div class="metric-label">市场最低</div><div class="metric-val">${r.platCost != null ? `${utils.formatNumber(r.platCost, 1)}P` : '不可交易'}</div></div>
+        <span class="badge ${badgeOf(r.conclusion)}">${esc(r.conclusionLabel)}${r.savings != null ? ` (${r.savings >= 0 ? '+' : ''}${utils.formatNumber(r.savings, 1)}P)` : ''}</span>
+        ${wfmHref ? `<a class="btn-ghost" style="padding:4px 9px;font-size:11.5px;text-decoration:none" href="${esc(wfmHref)}" target="_blank" rel="noopener noreferrer">WFM ↗</a>` : ''}
       </div>
-    </div>`).join('');
+    </div>`;
+    }).join('');
 
     mountEl.innerHTML = `
       <section class="card toolbar">
@@ -136,7 +141,7 @@ export function createMarketCardsView(deps) {
           <button type="button" class="btn-ghost" id="baroResetRate">用参考汇率 (${suggested})</button>
         </div>
         <div class="tag-row">
-          ${[['all', '全部商品'], ['coin', '币买更省'], ['plat', '白金更省'], ['unknown', '不可交易']].map(([k, lbl]) => `<button type="button" class="chip-btn ${baroState.filter === k ? 'is-active' : ''}" data-baro-filter="${k}">${lbl}</button>`).join('')}
+          ${[['tradable', `仅可交易 (${compared.summary.tradable})`], ['coin', `币买更省 (${compared.summary.coin})`], ['plat', `白金更省 (${compared.summary.plat})`], ['all', `全部库存 (${compared.rows.length})`], ['unknown', `不可交易 (${compared.summary.unknown})`]].map(([k, lbl]) => `<button type="button" class="chip-btn ${baroState.filter === k ? 'is-active' : ''}" data-baro-filter="${k}">${lbl}</button>`).join('')}
         </div>
       </section>
       <section class="market-list">${rowsHtml || '<div class="card">当前筛选下没有巴罗商品。</div>'}</section>`;

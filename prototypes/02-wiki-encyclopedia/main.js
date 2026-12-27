@@ -211,6 +211,10 @@ async function bootstrap() {
   mainEl.addEventListener('input', (ev) => activeWorkspace()?.handleInput?.(ev));
   mainEl.addEventListener('change', (ev) => activeWorkspace()?.handleChange?.(ev));
   backdropEl.addEventListener('click', closeDrawers);
+  window.addEventListener('solrelay:data-updated', (e) => {
+    if (e?.detail?.worldState) state.worldSnapshot = e.detail.worldState;
+    renderAll();
+  });
 
   renderAll();
   setInterval(() => {

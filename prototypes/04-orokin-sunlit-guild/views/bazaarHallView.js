@@ -10,7 +10,7 @@ export function createBazaarHallView(deps) {
     junkOrder: 'desc',
     limit: JUNK_PAGE,
     rateInput: '',
-    verdict: 'all',
+    verdict: 'tradable',
     baroSearch: '',
   };
 
@@ -111,20 +111,24 @@ export function createBazaarHallView(deps) {
   function renderBaroSection(cmp, goldRate) {
     const needle = state.baroSearch.trim().toLowerCase();
     const rows = cmp.rows.filter((r) => {
-      if (state.verdict !== 'all' && r.conclusion !== state.verdict) return false;
+      if (state.verdict === 'tradable' && !r.tradable) return false;
+      if (state.verdict !== 'all' && state.verdict !== 'tradable' && r.conclusion !== state.verdict) return false;
       if (!needle) return true;
       return [r.zh, r.en, r.item].some((f) => String(f || '').toLowerCase().includes(needle));
     });
-    const rowsHtml = rows.map((r) => `
+    const rowsHtml = rows.map((r) => {
+      const wfmHref = utils.safeUrl(r.wfmUrl);
+      return `
       <tr>
-        <td><div class="table-item"><img class="table-thumb" src="${esc(assets.resolveMarketIcon(r))}" alt="${esc(r.zh || r.en)}" loading="lazy" data-mkt-img /><div><div style="font-weight:600">${esc(r.zh || r.en)}</div><div class="quest-en">${esc(r.marketNote || r.slug || '不可交易外观')}</div></div></div></td>
+        <td><div class="table-item"><img class="table-thumb" src="${esc(assets.resolveMarketIcon(r))}" alt="${esc(r.zh || r.en)}" loading="lazy" data-mkt-img /><div><div style="font-weight:600">${esc(r.zh || r.en)}${r.tradable ? ' <span class="verdict-badge verdict-coin" style="font-size:10px;padding:1px 6px">可交易</span>' : ''}</div><div class="quest-en">${esc(r.en || '')}${r.marketNote ? ` · ${esc(r.marketNote)}` : ''}</div></div></div></td>
         <td class="mono">${utils.formatNumber(r.ducats)}</td>
         <td class="mono">${utils.formatNumber(r.credits)}</td>
         <td class="mono">${r.platCost != null ? `${utils.formatNumber(r.platCost, 1)} P` : '—'}</td>
         <td class="mono">${r.coinCost != null ? `${utils.formatNumber(r.coinCost, 1)} P` : '—'}</td>
         <td class="mono" style="font-weight:600">${r.criticalRate != null ? `${utils.formatNumber(r.criticalRate, 2)} 杜/P` : '—'}</td>
-        <td><span class="verdict-badge verdict-${esc(r.conclusion)}">${esc(r.conclusionLabel)}</span></td>
-      </tr>`).join('');
+        <td><span class="verdict-badge verdict-${esc(r.conclusion)}">${esc(r.conclusionLabel)}</span>${wfmHref ? ` <a class="btn-outline" style="padding:2px 7px;font-size:11px;margin-left:4px;text-decoration:none" href="${esc(wfmHref)}" target="_blank" rel="noopener noreferrer">WFM ↗</a>` : ''}</td>
+      </tr>`;
+    }).join('');
 
     return `
       <section class="orokin-card" id="bazaarBaroSection">
@@ -151,9 +155,10 @@ export function createBazaarHallView(deps) {
           <div class="toolbar-row">
             <input type="search" id="bazaarBaroSearch" class="field-input field-search" placeholder="搜索巴罗库存商品…" value="${esc(state.baroSearch)}" />
             <select id="bazaarVerdictSelect" class="field-select" aria-label="筛选比价结论">
-              <option value="all" ${state.verdict === 'all' ? 'selected' : ''}>全部库存 (${cmp.rows.length})</option>
+              <option value="tradable" ${state.verdict === 'tradable' ? 'selected' : ''}>仅看可交易 (${cmp.summary.tradable})</option>
               <option value="coin" ${state.verdict === 'coin' ? 'selected' : ''}>仅看币买更省 (${cmp.summary.coin})</option>
               <option value="plat" ${state.verdict === 'plat' ? 'selected' : ''}>仅看白金更省 (${cmp.summary.plat})</option>
+              <option value="all" ${state.verdict === 'all' ? 'selected' : ''}>全部库存 (${cmp.rows.length})</option>
               <option value="unknown" ${state.verdict === 'unknown' ? 'selected' : ''}>不可交易外观 (${cmp.summary.unknown})</option>
             </select>
           </div>

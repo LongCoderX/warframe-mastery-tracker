@@ -3,14 +3,14 @@ const JUNK_SORTS = [
   ['volume', '成交量'], ['ducats', '杜卡德'], ['name', '名称'],
 ];
 const VERDICTS = [
-  ['all', '全部'], ['coin', '币买更省'], ['plat', '白金更省'], ['even', '两者相当'], ['unknown', '无法比较'],
+  ['tradable', '仅可交易'], ['coin', '币买更省'], ['plat', '白金更省'], ['even', '两者相当'], ['all', '全部'], ['unknown', '不可交易'],
 ];
 const VERDICT_CLASS = { coin: 'tag-pill--olive', plat: 'tag-pill--terracotta', even: 'tag-pill--amber', unknown: '' };
 const PAGE_SIZE = 60;
 
 export function createMarketView({ rootEl, market, assets, utils, onRefresh }) {
-  const { escapeHtml, formatNumber, debounce } = utils;
-  const st = { subtab: 'junk', tier: 'all', search: '', sort: 'dpp', order: 'desc', limit: PAGE_SIZE, baroRate: '', baroFilter: 'all', baroSearch: '' };
+  const { escapeHtml, formatNumber, debounce, safeUrl } = utils;
+  const st = { subtab: 'junk', tier: 'all', search: '', sort: 'dpp', order: 'desc', limit: PAGE_SIZE, baroRate: '', baroFilter: 'tradable', baroSearch: '' };
   let bound = false;
 
   const setSubtab = (tab) => { if (tab === 'junk' || tab === 'baro') st.subtab = tab; };
@@ -66,27 +66,30 @@ export function createMarketView({ rootEl, market, assets, utils, onRefresh }) {
     const cmp = market.compareBaro(baro, { rate: Number.isFinite(numRate) && numRate > 0 ? numRate : null, auto: true });
     const needle = st.baroSearch.trim().toLowerCase();
     const rows = cmp.rows.filter((r) => (
-      (st.baroFilter === 'all' || r.conclusion === st.baroFilter)
+      (st.baroFilter === 'all' || (st.baroFilter === 'tradable' ? r.tradable : r.conclusion === st.baroFilter))
       && (!needle || [r.zh, r.en, r.item].some((f) => String(f || '').toLowerCase().includes(needle)))
     ));
     if (pillsSlot) {
       pillsSlot.innerHTML = VERDICTS.map(([id, lbl]) => {
-        const n = id === 'all' ? cmp.rows.length : cmp.summary[id] || 0;
+        const n = id === 'all' ? cmp.rows.length : (id === 'tradable' ? cmp.summary.tradable : cmp.summary[id] || 0);
         return `<button type="button" class="filter-pill${st.baroFilter === id ? ' is-active' : ''}" data-baro-filter="${id}">${escapeHtml(lbl)} (${n})</button>`;
       }).join('');
     }
-    const rowsHtml = rows.map((r) => `
+    const rowsHtml = rows.map((r) => {
+      const wfmHref = safeUrl(r.wfmUrl);
+      return `
       <tr>
         <td><div class="cell-item">
           <img src="${escapeHtml(assets.resolveMarketIcon(r))}" alt="${escapeHtml(r.zh || r.en)}" loading="lazy" data-mkt-fb="${escapeHtml(r.zh || r.en || 'Baro')}">
-          <span><strong>${escapeHtml(r.zh || r.en || r.item)}</strong><div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(r.en || '')}${r.marketNote ? ` · ${escapeHtml(r.marketNote)}` : ''}</div></span>
+          <span><strong>${escapeHtml(r.zh || r.en || r.item)}</strong>${r.tradable ? ' <span class="tag-pill tag-pill--olive">可交易</span>' : ''}<div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(r.en || '')}${r.marketNote ? ` · ${escapeHtml(r.marketNote)}` : ''}</div></span>
         </div></td>
         <td class="cell-mono">${formatNumber(r.ducats)} 币<div style="font-size:11px;color:var(--ink-muted);">${formatNumber(r.credits)} 星币</div></td>
         <td class="cell-mono">${r.coinCost != null ? `${formatNumber(r.coinCost, 1)} p` : '—'}</td>
         <td class="cell-mono">${r.platCost != null ? `${formatNumber(r.platCost, 1)} p` : '—'}</td>
         <td class="cell-mono">${r.criticalRate != null ? formatNumber(r.criticalRate, 2) : '—'}</td>
-        <td><span class="tag-pill ${VERDICT_CLASS[r.conclusion] || ''}">${escapeHtml(r.conclusionLabel)}</span></td>
-      </tr>`).join('');
+        <td><span class="tag-pill ${VERDICT_CLASS[r.conclusion] || ''}">${escapeHtml(r.conclusionLabel)}</span>${wfmHref ? ` <a class="btn btn-sm" style="margin-left:6px" href="${escapeHtml(wfmHref)}" target="_blank" rel="noopener noreferrer">WFM ↗</a>` : ''}</td>
+      </tr>`;
+    }).join('');
     slot.innerHTML = `
       <div class="table-wrap"><table class="editorial-table">
         <thead><tr><th>奸商商品</th><th>杜卡德 / 星币</th><th>币买折算</th><th>WFM 最低卖价</th><th>临界汇率</th><th>比价结论</th></tr></thead>

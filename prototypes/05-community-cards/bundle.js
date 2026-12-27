@@ -754,8 +754,14 @@
             conclusion = resolvedRate > criticalRate ? "coin" : "plat";
         }
         const savings = coinCost != null && platCost != null ? platCost - coinCost : null;
+        const slug = String(item.slug || "").trim();
+        const tradable = Boolean(slug);
+        const wfmUrl = tradable ? `https://warframe.market/zh-hans/items/${encodeURIComponent(slug)}` : "";
         return {
           ...item,
+          slug,
+          tradable,
+          wfmUrl,
           coinCost: coinCost == null ? null : Math.round(coinCost * 100) / 100,
           platCost,
           criticalRate: criticalRate == null ? null : Math.round(criticalRate * 100) / 100,
@@ -765,15 +771,32 @@
             coin: "币买更省",
             plat: "白金更省",
             even: "两者相当",
-            unknown: "无法比较"
+            unknown: "不可交易"
           }[conclusion]
         };
       });
-      const summary = { coin: 0, plat: 0, even: 0, unknown: 0 };
+      rows.sort((a, b) => Number(b.tradable) - Number(a.tradable) || (b.savings ?? -9999) - (a.savings ?? -9999));
+      const summary = { coin: 0, plat: 0, even: 0, unknown: 0, tradable: 0 };
       rows.forEach((row) => {
         summary[row.conclusion] += 1;
+        if (row.tradable)
+          summary.tradable += 1;
       });
       return { rate: resolvedRate, auto, rows, summary };
+    }
+    getTopTradableBaro(baro, { rate = null, junkSnapshot = null, limit = 5 } = {}) {
+      const cmp = this.compareBaro(baro, {
+        rate,
+        junkSnapshot,
+        auto: !(Number(rate) > 0)
+      });
+      const tradablePriced = cmp.rows.filter((r) => r.tradable && r.platCost != null && r.ducats > 0);
+      const coinDeals = tradablePriced.filter((r) => (r.savings ?? -1) > 0);
+      const pool = coinDeals.length >= limit ? coinDeals : tradablePriced;
+      return {
+        ...cmp,
+        rows: pool.slice(0, limit)
+      };
     }
   }
 
@@ -1257,6 +1280,31 @@
     const ts = Date.parse(snapshot?.fetchedAt || "");
     return Number.isFinite(ts) && nowMs - ts < FRESH_TTL_MS;
   }
+  function hasCjkText(value) {
+    return /[\u4e00-\u9fff]/.test(String(value || ""));
+  }
+  function baroLocalizedRatio(snapshot) {
+    const tradable = (snapshot?.inventory || []).filter((it) => it?.slug);
+    if (!tradable.length)
+      return 0;
+    const localized = tradable.filter((it) => hasCjkText(it.zh)).length;
+    return localized / tradable.length;
+  }
+  function pickBetterSnapshot(cached, embedded, { checkBaroLocale = false } = {}) {
+    if (!cached)
+      return embedded || null;
+    if (!embedded)
+      return cached;
+    if (checkBaroLocale) {
+      const cachedRatio = baroLocalizedRatio(cached);
+      const embRatio = baroLocalizedRatio(embedded);
+      if (embRatio > cachedRatio + 0.2)
+        return embedded;
+    }
+    const cTs = Date.parse(cached?.fetchedAt || "") || 0;
+    const eTs = Date.parse(embedded?.fetchedAt || "") || 0;
+    return eTs > cTs ? embedded : cached;
+  }
   async function createAppContainer(options = {}) {
     const basePath = String(options.basePath ?? "../../").replace(/\/?$/, "/");
     const win = options.win || globalThis.window || globalThis;
@@ -1294,20 +1342,14 @@
       items: initialData.items,
       win
     });
-    let junk = market.getJunkSnapshot();
-    if (!junk && embedded?.junk) {
-      market.ingestJunk(embedded.junk);
-      junk = embedded.junk;
-      repo.sources.junk = "cached";
-    } else if (junk) {
+    let junk = pickBetterSnapshot(market.getJunkSnapshot(), embedded?.junk);
+    if (junk) {
+      market.ingestJunk(junk);
       repo.sources.junk = "cached";
     }
-    let baro = market.getBaroSnapshot();
-    if (!baro && embedded?.baro) {
-      market.ingestBaro(embedded.baro);
-      baro = embedded.baro;
-      repo.sources.baro = "cached";
-    } else if (baro) {
+    let baro = pickBetterSnapshot(market.getBaroSnapshot(), embedded?.baro, { checkBaroLocale: true });
+    if (baro) {
+      market.ingestBaro(baro);
       repo.sources.baro = "cached";
     }
     const cachedWorld = storage.get("worldState.last", null);
@@ -1570,8 +1612,7 @@
       const guideData = news.getAll();
       const featured = assets.getFeaturedItems().slice(0, 5);
       const models3d = assets.get3dCatalog();
-      const compared = market.compareBaro(baro, { auto: true, junkSnapshot: junk });
-      const topBaro = [...compared.rows].filter((r) => r.platCost != null && r.ducats > 0).sort((a, b) => (b.savings ?? -999) - (a.savings ?? -999)).slice(0, 5);
+      const topBaro = market.getTopTradableBaro(baro, { junkSnapshot: junk, limit: 5 }).rows;
       const goldJunk = market.filterJunk(junk, { tier: "gold", sort: "wa", order: "asc" }).items.slice(0, 5);
       const heroUrl = esc(assets.resolveGenerated("hero-community-plaza"));
       const featuredHtml = featured.map((f) => {
@@ -1583,13 +1624,20 @@
       }).join("");
       const baroRowsHtml = topBaro.length ? topBaro.map((row, idx) => {
         const saveText = row.savings != null ? row.savings >= 0 ? `币买省 ${utils.formatNumber(row.savings, 1)}P` : `白金省 ${utils.formatNumber(Math.abs(row.savings), 1)}P` : row.conclusionLabel;
-        return `<button type="button" class="rank-row" data-jump-route="baro">
+        const wfmHref = utils.safeUrl(row.wfmUrl);
+        return `<div class="rank-row" style="cursor:pointer" data-jump-route="baro">
           <span class="rank-num ${rankCls(idx)}">${idx + 1}</span>
           <img class="rank-thumb" src="${esc(assets.resolveMarketIcon(row))}" alt="${esc(row.zh || row.en)}" data-fb-label="${esc(row.zh || row.en)}" />
-          <div class="rank-body"><div class="rank-title">${esc(row.zh || row.en)}</div><div class="rank-meta mono"><span>${utils.formatNumber(row.ducats)}D</span><span>·</span><span>市场 ${utils.formatNumber(row.platCost)}P</span></div></div>
-          <div class="rank-right"><span class="badge ${row.conclusion === "coin" ? "badge-green" : "badge-amber"}">${esc(saveText)}</span></div>
-        </button>`;
-      }).join("") : '<div class="section-sub">暂无巴罗库存数据，点击右上角刷新同步。</div>';
+          <div class="rank-body">
+            <div class="rank-title">${esc(row.zh || row.en)} <span class="badge badge-green" style="font-size:10.5px;padding:1px 6px;vertical-align:middle">可交易</span></div>
+            <div class="rank-meta mono"><span>${esc(row.en || "")}</span><span>·</span><span>${utils.formatNumber(row.ducats)}D</span><span>·</span><span>市场 ${utils.formatNumber(row.platCost)}P</span></div>
+          </div>
+          <div class="rank-right" style="display:flex;align-items:center;gap:6px">
+            <span class="badge ${row.conclusion === "coin" ? "badge-green" : "badge-amber"}">${esc(saveText)}</span>
+            ${wfmHref ? `<a class="btn-ghost" style="padding:3px 8px;font-size:11.5px;text-decoration:none" href="${esc(wfmHref)}" target="_blank" rel="noopener noreferrer" data-stop-jump="1">WFM ↗</a>` : ""}
+          </div>
+        </div>`;
+      }).join("") : '<div class="section-sub">暂无可交易巴罗库存数据，点击右上角刷新同步。</div>';
       const junkRowsHtml = goldJunk.length ? goldJunk.map((row, idx) => `<button type="button" class="rank-row" data-jump-gold="1">
           <span class="rank-num ${rankCls(idx)}">${idx + 1}</span>
           <img class="rank-thumb" src="${esc(assets.resolveMarketIcon(row))}" alt="${esc(row.zh || row.en)}" data-fb-label="${esc(row.zh || row.en)}" />
@@ -1649,7 +1697,7 @@
       ${featured.length ? `<section class="featured-strip" aria-label="人气装备精选">${featuredHtml}</section>` : ""}
       <section class="two-col-grid">
         <div class="card">
-          <div class="section-head"><div><div class="section-kicker">BARO HOT DEALS</div><h2 class="section-title">今日巴罗最值 Top 5</h2></div><button type="button" class="btn-pill" data-jump-route="baro">全部比价</button></div>
+          <div class="section-head"><div><div class="section-kicker">BARO HOT DEALS · 国际服中文 / 可交易</div><h2 class="section-title">今日巴罗可交易最值 Top 5</h2></div><button type="button" class="btn-pill" data-jump-route="baro">全部比价</button></div>
           <div class="rank-list">${baroRowsHtml}</div>
         </div>
         <div class="card">
@@ -1674,6 +1722,8 @@
       });
       mountEl.querySelectorAll("img[data-fb-label]").forEach((img) => assets.attachFallback(img, img.dataset.fbLabel));
       mountEl.onclick = (event) => {
+        if (event.target.closest("[data-stop-jump]"))
+          return;
         const feat = event.target.closest("[data-featured-item]");
         if (feat)
           return feat.dataset.featuredItem ? onOpenItem(feat.dataset.featuredItem) : onNavigate("arsenal");
@@ -2131,7 +2181,7 @@
     const { market, assets, utils, getSnapshot, onNavigate } = deps;
     const esc = utils.escapeHtml;
     const junkState = { tier: "all", search: "", sort: "dpp", order: "desc", limit: PAGE_SIZE2 };
-    const baroState = { filter: "all", search: "", rate: null };
+    const baroState = { filter: "tradable", search: "", rate: null };
     const attachFallbacks = (root) => {
       root.querySelectorAll("img[data-fb-mkt]").forEach((img) => assets.attachFallback(img, img.dataset.fbMkt));
     };
@@ -2228,23 +2278,29 @@
       const compared = market.compareBaro(baro, { rate: activeRate, junkSnapshot: junk });
       const needle = baroState.search.trim().toLowerCase();
       const rows = compared.rows.filter((r) => {
-        if (baroState.filter !== "all" && r.conclusion !== baroState.filter)
+        if (baroState.filter === "tradable" && !r.tradable)
+          return false;
+        if (baroState.filter !== "all" && baroState.filter !== "tradable" && r.conclusion !== baroState.filter)
           return false;
         return !needle || [r.zh, r.en, r.item].some((f) => String(f || "").toLowerCase().includes(needle));
       });
       const badgeOf = (c) => ({ coin: "badge-green", plat: "badge-rose", even: "badge-amber", unknown: "badge-muted" })[c] || "badge-muted";
-      const rowsHtml = rows.map((r) => `<div class="market-row">
+      const rowsHtml = rows.map((r) => {
+        const wfmHref = utils.safeUrl(r.wfmUrl);
+        return `<div class="market-row">
       <img class="rank-thumb" src="${esc(assets.resolveMarketIcon(r))}" alt="${esc(r.zh || r.en)}" data-fb-mkt="${esc(r.zh || r.en)}" loading="lazy" />
       <div class="rank-body">
-        <div class="rank-title">${esc(r.zh || r.en)}</div>
-        <div class="rank-meta mono"><span>${utils.formatNumber(r.ducats)} 杜卡德</span><span>·</span><span>${utils.formatNumber(r.credits)} 星币</span>${r.criticalRate != null ? `<span>· 临界 ${r.criticalRate} D/P</span>` : ""}</div>
+        <div class="rank-title">${esc(r.zh || r.en)} ${r.tradable ? '<span class="badge badge-green" style="font-size:10.5px;padding:1px 6px">可交易</span>' : ""}</div>
+        <div class="rank-meta mono"><span>${esc(r.en || "")}</span><span>·</span><span>${utils.formatNumber(r.ducats)} 杜卡德</span><span>·</span><span>${utils.formatNumber(r.credits)} 星币</span>${r.criticalRate != null ? `<span>· 临界 ${utils.formatNumber(r.criticalRate, 2)} D/P</span>` : ""}</div>
       </div>
       <div class="market-metrics mono">
-        <div class="metric-cell"><div class="metric-label">币买折算</div><div class="metric-val">${r.coinCost != null ? `${r.coinCost}P` : "—"}</div></div>
-        <div class="metric-cell"><div class="metric-label">市场最低</div><div class="metric-val">${r.platCost != null ? `${r.platCost}P` : "不可交易"}</div></div>
-        <span class="badge ${badgeOf(r.conclusion)}">${esc(r.conclusionLabel)}${r.savings != null ? ` (${r.savings >= 0 ? "+" : ""}${r.savings}P)` : ""}</span>
+        <div class="metric-cell"><div class="metric-label">币买折算</div><div class="metric-val">${r.coinCost != null ? `${utils.formatNumber(r.coinCost, 1)}P` : "—"}</div></div>
+        <div class="metric-cell"><div class="metric-label">市场最低</div><div class="metric-val">${r.platCost != null ? `${utils.formatNumber(r.platCost, 1)}P` : "不可交易"}</div></div>
+        <span class="badge ${badgeOf(r.conclusion)}">${esc(r.conclusionLabel)}${r.savings != null ? ` (${r.savings >= 0 ? "+" : ""}${utils.formatNumber(r.savings, 1)}P)` : ""}</span>
+        ${wfmHref ? `<a class="btn-ghost" style="padding:4px 9px;font-size:11.5px;text-decoration:none" href="${esc(wfmHref)}" target="_blank" rel="noopener noreferrer">WFM ↗</a>` : ""}
       </div>
-    </div>`).join("");
+    </div>`;
+      }).join("");
       mountEl.innerHTML = `
       <section class="card toolbar">
         <div class="section-head" style="margin-bottom:0">
@@ -2267,7 +2323,7 @@
           <button type="button" class="btn-ghost" id="baroResetRate">用参考汇率 (${suggested})</button>
         </div>
         <div class="tag-row">
-          ${[["all", "全部商品"], ["coin", "币买更省"], ["plat", "白金更省"], ["unknown", "不可交易"]].map(([k, lbl]) => `<button type="button" class="chip-btn ${baroState.filter === k ? "is-active" : ""}" data-baro-filter="${k}">${lbl}</button>`).join("")}
+          ${[["tradable", `仅可交易 (${compared.summary.tradable})`], ["coin", `币买更省 (${compared.summary.coin})`], ["plat", `白金更省 (${compared.summary.plat})`], ["all", `全部库存 (${compared.rows.length})`], ["unknown", `不可交易 (${compared.summary.unknown})`]].map(([k, lbl]) => `<button type="button" class="chip-btn ${baroState.filter === k ? "is-active" : ""}" data-baro-filter="${k}">${lbl}</button>`).join("")}
         </div>
       </section>
       <section class="market-list">${rowsHtml || '<div class="card">当前筛选下没有巴罗商品。</div>'}</section>`;
@@ -2653,6 +2709,13 @@
     topView.setActive(currentRoute);
     topView.setSourceStatus(snapshot);
     renderAll();
+    window.addEventListener("solrelay:data-updated", (e) => {
+      if (e?.detail) {
+        snapshot = e.detail;
+        topView.setSourceStatus(snapshot);
+        renderAll();
+      }
+    });
     window.addEventListener("hashchange", () => {
       const next = location.hash.slice(1);
       if (ROUTES.has(next) && next !== currentRoute)

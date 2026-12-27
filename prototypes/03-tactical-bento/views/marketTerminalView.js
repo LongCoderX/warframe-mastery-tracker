@@ -12,7 +12,7 @@ export function createMarketTerminalView(deps) {
     order: 'desc',
     limit: JUNK_PAGE,
     customRate: '',
-    verdict: 'all',
+    verdict: 'tradable',
     baroSearch: '',
   };
 
@@ -92,18 +92,21 @@ export function createMarketTerminalView(deps) {
     const cmp = market.compareBaro(baro, { rate: state.customRate || null, junkSnapshot: junk, auto });
     const needle = state.baroSearch.trim().toLowerCase();
     const rows = cmp.rows.filter((r) => {
-      if (state.verdict !== 'all' && r.conclusion !== state.verdict) return false;
+      if (state.verdict === 'tradable' && !r.tradable) return false;
+      if (state.verdict !== 'all' && state.verdict !== 'tradable' && r.conclusion !== state.verdict) return false;
       if (!needle) return true;
       return [r.zh, r.en, r.item].some((f) => String(f || '').toLowerCase().includes(needle));
     });
-    const rowsHtml = rows.map((r) => `
+    const rowsHtml = rows.map((r) => {
+      const wfmHref = utils.safeUrl(r.wfmUrl);
+      return `
       <tr>
         <td>
           <div class="table-item-cell">
             <img class="table-thumb" src="${esc(assets.resolveMarketIcon(r))}" alt="${esc(r.zh || r.en)}" loading="lazy" data-mkt-fallback />
             <div>
-              <div style="font-weight:700">${esc(r.zh || r.en)}</div>
-              <div style="font-size:11px;color:var(--ink-muted)">${esc(r.marketNote || r.slug || '不可交易')}</div>
+              <div style="font-weight:700">${esc(r.zh || r.en)} ${r.tradable ? '<span class="verdict-pill verdict-coin" style="font-size:10px;padding:1px 6px">可交易</span>' : ''}</div>
+              <div style="font-size:11px;color:var(--ink-muted)">${esc(r.en || '')}${r.marketNote ? ` · ${esc(r.marketNote)}` : ''}</div>
             </div>
           </div>
         </td>
@@ -112,8 +115,9 @@ export function createMarketTerminalView(deps) {
         <td class="mono">${r.platCost != null ? `${utils.formatNumber(r.platCost, 1)} P` : '—'}</td>
         <td class="mono">${r.coinCost != null ? `${utils.formatNumber(r.coinCost, 1)} P` : '—'}</td>
         <td class="mono">${r.criticalRate != null ? utils.formatNumber(r.criticalRate, 2) : '—'}</td>
-        <td><span class="verdict-pill verdict-${esc(r.conclusion)}">${esc(r.conclusionLabel)}</span></td>
-      </tr>`).join('');
+        <td><span class="verdict-pill verdict-${esc(r.conclusion)}">${esc(r.conclusionLabel)}</span>${wfmHref ? ` <a class="btn-ghost" style="padding:2px 7px;font-size:11px;text-decoration:none;margin-left:4px" href="${esc(wfmHref)}" target="_blank" rel="noopener noreferrer">WFM ↗</a>` : ''}</td>
+      </tr>`;
+    }).join('');
 
     return `
       <section class="toolbar-card">
@@ -128,9 +132,10 @@ export function createMarketTerminalView(deps) {
         <div class="filter-row">
           <input type="search" id="baroSearchInput" class="input-field input-search" placeholder="搜索奸商商品名称…" value="${esc(state.baroSearch)}" />
           <select id="baroVerdictSelect" class="select-field" aria-label="结论筛选">
-            <option value="all" ${state.verdict === 'all' ? 'selected' : ''}>全部结论 (${cmp.rows.length})</option>
+            <option value="tradable" ${state.verdict === 'tradable' ? 'selected' : ''}>仅看可交易 (${cmp.summary.tradable})</option>
             <option value="coin" ${state.verdict === 'coin' ? 'selected' : ''}>仅看币买更省 (${cmp.summary.coin})</option>
             <option value="plat" ${state.verdict === 'plat' ? 'selected' : ''}>仅看白金更省 (${cmp.summary.plat})</option>
+            <option value="all" ${state.verdict === 'all' ? 'selected' : ''}>全部库存 (${cmp.rows.length})</option>
             <option value="unknown" ${state.verdict === 'unknown' ? 'selected' : ''}>不可交易 / 外观 (${cmp.summary.unknown})</option>
           </select>
         </div>
