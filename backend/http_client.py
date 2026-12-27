@@ -1,14 +1,32 @@
-"""Standard-library JSON HTTP clients with gzip, retries, and rate limiting."""
+"""Standard-library JSON HTTP clients with bounded gzip reads, retries, and rate limiting."""
 
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Callable, Mapping
+
+DEFAULT_MAX_BYTES = 24 * 1024 * 1024
+
+
+def _read_bounded(stream: object, max_bytes: int) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = stream.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise ValueError(f"response exceeds limit ({max_bytes} bytes)")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 class HttpJsonClient:
@@ -19,6 +37,7 @@ class HttpJsonClient:
         timeout: float = 25,
         attempts: int = 3,
         retry_delay: float = 0.6,
+        max_bytes: int = DEFAULT_MAX_BYTES,
         sleeper: Callable[[float], None] = time.sleep,
     ) -> None:
         self._headers = {
@@ -29,14 +48,19 @@ class HttpJsonClient:
         self._timeout = timeout
         self._attempts = max(1, attempts)
         self._retry_delay = retry_delay
+        self._max_bytes = max(1024, max_bytes)
         self._sleep = sleeper
 
     def _once(self, url: str, headers: Mapping[str, str] | None, timeout: float) -> object:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme != "https":
+            raise ValueError(f"unsupported url scheme: {parsed.scheme}")
         request = urllib.request.Request(url, headers={**self._headers, **dict(headers or {})})
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read()
+            raw = _read_bounded(response, self._max_bytes)
             if (response.headers.get("Content-Encoding") or "").lower() == "gzip":
-                raw = gzip.decompress(raw)
+                with gzip.GzipFile(fileobj=io.BytesIO(raw)) as gz:
+                    raw = _read_bounded(gz, self._max_bytes)
             return json.loads(raw.decode("utf-8"))
 
     def get_json(

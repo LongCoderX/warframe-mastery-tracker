@@ -22,7 +22,13 @@ async function bootstrap() {
   try {
     app = await createAppContainer({ basePath: '../../' });
   } catch (err) {
-    mainEl.innerHTML = `<div class="wiki-card"><div class="loading-state">数据核心初始化失败：${String(err?.message || err)}</div></div>`;
+    const card = document.createElement('div');
+    card.className = 'wiki-card';
+    const msg = document.createElement('div');
+    msg.className = 'loading-state';
+    msg.textContent = `数据核心初始化失败：${String(err?.message || err)}`;
+    card.appendChild(msg);
+    mainEl.replaceChildren(card);
     return;
   }
 

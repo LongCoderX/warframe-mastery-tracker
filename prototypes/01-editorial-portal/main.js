@@ -24,7 +24,10 @@ async function bootstrap() {
     container = await createAppContainer({ basePath: '../../' });
   } catch (error) {
     const msg = error?.message || '初始化失败';
-    viewRoot.innerHTML = `<div class="empty-note">无法加载暖阳中继站核心数据：${String(msg).replace(/[<>&"']/g, '')}</div>`;
+    const box = document.createElement('div');
+    box.className = 'empty-note';
+    box.textContent = `无法加载暖阳中继站核心数据：${String(msg)}`;
+    viewRoot.replaceChildren(box);
     return;
   }
 
@@ -111,6 +114,7 @@ async function bootstrap() {
 
   function navigate(channel, opts = {}) {
     if (!VALID_CHANNELS.has(channel)) return;
+    drawerView.close();
     activeChannel = channel;
     if (channel === 'market' && opts.subtab) marketView.setSubtab(opts.subtab);
     if (window.location.hash !== `#${channel}`) {
@@ -134,6 +138,7 @@ async function bootstrap() {
   window.addEventListener('hashchange', () => {
     const next = readHashChannel();
     if (next !== activeChannel) {
+      drawerView.close();
       activeChannel = next;
       renderActiveChannel();
     }

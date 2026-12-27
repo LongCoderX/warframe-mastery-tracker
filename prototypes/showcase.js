@@ -78,16 +78,10 @@ const ART_LABELS = [
 
 async function init() {
   const container = await createAppContainer({ basePath: '../' });
-  const { worldState, mastery, market, assets, storage, utils } = container;
+  const { repo, worldState, mastery, market, assets, storage, utils } = container;
   const esc = utils.escapeHtml;
 
-  let roster = null;
-  try {
-    const res = await fetch('../team/roster.json');
-    if (res.ok) roster = await res.json();
-  } catch {
-    roster = null;
-  }
+  const roster = await repo.fetchJson('../assets/showcase-meta.json', { optional: true });
 
   let pickedProto = storage.get('showcase.pickedProto', '01-editorial-portal');
   let pickedBrand = storage.get('showcase.pickedBrand', 'solrelay');

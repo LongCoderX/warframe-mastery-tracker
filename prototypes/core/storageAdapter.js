@@ -97,27 +97,33 @@ export class LocalStorageAdapter {
 
   importAll(payload, { replace = false } = {}) {
     try {
+      if (typeof payload === 'string' && byteLength(payload) > this.maxImportBytes) {
+        throw new Error('导入文件超过体积限制');
+      }
       const parsed = typeof payload === 'string' ? JSON.parse(payload) : payload;
       if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
         throw new Error('导入内容必须是 JSON 对象');
       }
-      if (byteLength(JSON.stringify(parsed)) > this.maxImportBytes) {
-        throw new Error('导入文件超过体积限制');
-      }
       const safe = sanitizeImport(parsed);
       const entries = Object.entries(safe);
+      const prepared = [];
       let total = 0;
       for (const [key, value] of entries) {
-        this._physicalKey(key);
-        total += byteLength(value);
+        const physical = this._physicalKey(key);
+        const serialized = JSON.stringify(value);
+        const size = byteLength(serialized);
+        if (size > this.maxValueBytes) throw new Error(`键 ${key} 超过单项体积限制`);
+        total += size;
         if (total > this.maxImportBytes) throw new Error('导入文件超过体积限制');
+        prepared.push([key, physical, serialized]);
       }
       if (replace) this.keys().forEach((key) => this.remove(key));
       const imported = [];
-      for (const [key, value] of entries) {
-        if (this.set(key, value)) imported.push(key);
+      for (const [key, physical, serialized] of prepared) {
+        this.storage.setItem(physical, serialized);
+        imported.push(key);
       }
-      return { ok: imported.length === entries.length, imported, error: '' };
+      return { ok: imported.length === prepared.length, imported, error: '' };
     } catch (error) {
       return { ok: false, imported: [], error: error.message || '导入失败' };
     }

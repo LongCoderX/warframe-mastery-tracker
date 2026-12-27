@@ -3,9 +3,19 @@
 from __future__ import annotations
 
 import concurrent.futures
+import re
 import time
 import urllib.parse
 from typing import Callable
+
+SAFE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,119}$")
+
+
+def _to_int(value: object, default: int = 0) -> int:
+    try:
+        return int(value or default)
+    except (TypeError, ValueError):
+        return default
 
 from .baro_helpers import (
     build_wfm_maps,
@@ -80,7 +90,9 @@ class BaroService:
         return data if isinstance(data, list) else []
 
     def _get_top(self, slug: str, force: bool) -> tuple[dict, float, bool]:
-        url = self._config.wm_base + "/v2/orders/item/" + urllib.parse.quote(slug) + "/top"
+        if not SAFE_SLUG_RE.match(slug or ""):
+            raise ValueError(f"invalid slug: {slug!r}")
+        url = self._config.wm_base + "/v2/orders/item/" + urllib.parse.quote(slug, safe="") + "/top"
         return self._cache.get_or_fetch(
             "wfm_top_" + slug,
             self._config.ttl_market,
@@ -116,8 +128,8 @@ class BaroService:
             "en": self._catalog.wfm_item_name(wfm_item) if wfm_item else name,
             "zh": self._catalog.zh_name(uid, name, wfm_item),
             "uniqueName": uid,
-            "ducats": int(entry.get("ducats") or 0),
-            "credits": int(entry.get("credits") or 0),
+            "ducats": _to_int(entry.get("ducats"), 0),
+            "credits": _to_int(entry.get("credits"), 0),
             "slug": (wfm_item or {}).get("slug") or "",
             "icon": self._catalog.wfm_item_icon(wfm_item),
             "market": market,

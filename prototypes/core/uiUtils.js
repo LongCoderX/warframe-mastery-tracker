@@ -10,18 +10,23 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => HTML_ENTITIES[character]);
 }
 
-export function safeUrl(value) {
+const INVISIBLE_CHARS = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\ufeff]/;
+
+export function safeUrl(value, { allowHttp = false } = {}) {
   const raw = String(value ?? '').trim();
-  if (!raw || /[\u0000-\u001f\u007f\\]/.test(raw) || raw.startsWith('//')) return '';
+  if (!raw || INVISIBLE_CHARS.test(raw) || /[\\"'<>]/.test(raw) || raw.startsWith('//')) return '';
+  if (/&#/i.test(raw)) return '';
   if (/^https?:\/\//i.test(raw)) {
     try {
       const parsed = new URL(raw);
-      return ['http:', 'https:'].includes(parsed.protocol) ? raw : '';
+      if (parsed.username || parsed.password) return '';
+      const allowed = allowHttp ? ['http:', 'https:'] : ['https:'];
+      return allowed.includes(parsed.protocol) ? parsed.href : '';
     } catch {
       return '';
     }
   }
-  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.includes(':')) return '';
   return raw;
 }
 

@@ -168,18 +168,21 @@ export class MasteryService {
 
   importJSON(input) {
     try {
+      if (typeof input === 'string' && input.length > 1024 * 1024) {
+        throw new Error('导入文件超过 1MB 限制');
+      }
       const parsed = typeof input === 'string' ? JSON.parse(input) : input;
       const source = parsed?.states && typeof parsed.states === 'object' ? parsed.states : parsed;
       if (!source || Array.isArray(source) || typeof source !== 'object') throw new Error('进度格式无效');
       const next = {};
       let skipped = 0;
       for (const [id, rawState] of Object.entries(source)) {
-        const state = Number(rawState);
-        if (BLOCKED_KEYS.has(id) || !this.byId.has(id) || !VALID_STATES.has(state)) {
+        const validInt = typeof rawState === 'number' && Number.isInteger(rawState) && VALID_STATES.has(rawState);
+        if (BLOCKED_KEYS.has(id) || !this.byId.has(id) || !validInt) {
           skipped += 1;
           continue;
         }
-        if (state > 0) next[id] = state;
+        if (rawState > 0) next[id] = rawState;
       }
       this.states = next;
       this._save();

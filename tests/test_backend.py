@@ -182,12 +182,40 @@ class HttpHandlerSecurityTests(unittest.TestCase):
             "/.cache/wfm_items_v2.json",
             "/assets/../.git/config",
             "/.env",
+            "/../../etc/passwd",
+            "/%2e%2e/%2e%2e/etc/passwd",
+            "/backend/config.py",
+            "/team/roster.json",
+            "/team/dispatch.sh",
+            "/server.py",
+            "/scripts/build_data.py",
+            "/docs/ARCHITECTURE.md",
+            "/ORCHESTRATION.md",
         ]
-        allowed = ["/", "/index.html", "/data.js", "/market/junk.json", "/assets/generated/sun.png"]
+        allowed = [
+            "/",
+            "/index.html",
+            "/data.js",
+            "/market/junk.json",
+            "/assets/generated/sun.png",
+            "/assets/showcase-meta.json",
+            "/prototypes/",
+            "/prototypes/index.html",
+            "/prototypes/01-editorial-portal/index.html",
+            "/api/market/health",
+        ]
         for path in blocked:
             self.assertTrue(is_forbidden_path(path), path)
         for path in allowed:
             self.assertFalse(is_forbidden_path(path), path)
+
+
+class ServerFacadeCompatibilityTests(unittest.TestCase):
+    def test_snapshot_script_facades_exist(self) -> None:
+        import server
+
+        self.assertTrue(callable(server.get_junk_data))
+        self.assertTrue(callable(server.get_baro_data))
 
 
 if __name__ == "__main__":
