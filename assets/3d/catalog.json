@@ -1,0 +1,187 @@
+[
+  {
+    "id": "void-relic",
+    "nameZh": "虚空遗物八面棱晶",
+    "nameEn": "Void Relic Polyhedron",
+    "category": "Orokin Relic",
+    "desc": "拉长八棱双锥刻面晶核，配鎏金赤道环箍、上下尖冠与刻槽浮雕，呈现虚空古物的精密奥罗金工艺。",
+    "glb": "assets/3d/void-relic.glb",
+    "previewPng": "assets/3d/void-relic.png",
+    "blueprintSvg": "assets/3d/void-relic-blueprint.svg",
+    "sourceSculta": "assets/3d/void-relic.sculta",
+    "stats": {
+      "vertices": 211,
+      "faces": 219,
+      "triangles": 402,
+      "parts": 6,
+      "watertight": true,
+      "nonManifoldEdges": 0,
+      "nonManifoldVertices": 0,
+      "boundaryEdges": 0,
+      "degenerateFaces": 0,
+      "components": 7,
+      "partStats": {
+        "core": {
+          "vertices": 66,
+          "faces": 72,
+          "watertight": true
+        },
+        "crown": {
+          "vertices": 32,
+          "faces": 32,
+          "watertight": true
+        },
+        "equator": {
+          "vertices": 64,
+          "faces": 80,
+          "watertight": true
+        },
+        "pedestal": {
+          "vertices": 16,
+          "faces": 10,
+          "watertight": true
+        },
+        "relief": {
+          "vertices": 24,
+          "faces": 16,
+          "watertight": true
+        },
+        "tip": {
+          "vertices": 9,
+          "faces": 9,
+          "watertight": true
+        }
+      }
+    }
+  },
+  {
+    "id": "orokin-forma",
+    "nameZh": "奥罗金塑形块星徽",
+    "nameEn": "Orokin Forma Core",
+    "category": "Foundry Core",
+    "desc": "经典拼图块对称阶梯轮廓，斜面倒角金属台面、四向塑形鳍片与中央蓝色能量菱形核。",
+    "glb": "assets/3d/orokin-forma.glb",
+    "previewPng": "assets/3d/orokin-forma.png",
+    "blueprintSvg": "assets/3d/orokin-forma-blueprint.svg",
+    "sourceSculta": "assets/3d/orokin-forma.sculta",
+    "stats": {
+      "vertices": 328,
+      "faces": 368,
+      "triangles": 628,
+      "parts": 4,
+      "watertight": true,
+      "nonManifoldEdges": 0,
+      "nonManifoldVertices": 0,
+      "boundaryEdges": 0,
+      "degenerateFaces": 0,
+      "components": 7,
+      "partStats": {
+        "body": {
+          "vertices": 144,
+          "faces": 122,
+          "watertight": true
+        },
+        "fins": {
+          "vertices": 96,
+          "faces": 176,
+          "watertight": true
+        },
+        "gem": {
+          "vertices": 16,
+          "faces": 14,
+          "watertight": true
+        },
+        "plate": {
+          "vertices": 72,
+          "faces": 56,
+          "watertight": true
+        }
+      }
+    }
+  },
+  {
+    "id": "solaris-emblem",
+    "nameZh": "暖阳中继站徽记",
+    "nameEn": "SolRelay Lotus Crest",
+    "category": "Brand Emblem",
+    "desc": "暖金莲花翼瓣与日冕双环围绕菱形能量核的双层浮雕徽记，用作 SolRelay 网站品牌 3D 标志。",
+    "glb": "assets/3d/solaris-emblem.glb",
+    "previewPng": "assets/3d/solaris-emblem.png",
+    "blueprintSvg": "assets/3d/solaris-emblem-blueprint.svg",
+    "sourceSculta": "assets/3d/solaris-emblem.sculta",
+    "stats": {
+      "vertices": 808,
+      "faces": 1264,
+      "triangles": 1560,
+      "parts": 12,
+      "watertight": true,
+      "nonManifoldEdges": 0,
+      "nonManifoldVertices": 0,
+      "boundaryEdges": 0,
+      "degenerateFaces": 0,
+      "components": 16,
+      "partStats": {
+        "baseGem": {
+          "vertices": 16,
+          "faces": 14,
+          "watertight": true
+        },
+        "core": {
+          "vertices": 32,
+          "faces": 26,
+          "watertight": true
+        },
+        "crestGem": {
+          "vertices": 16,
+          "faces": 14,
+          "watertight": true
+        },
+        "flares": {
+          "vertices": 80,
+          "faces": 68,
+          "watertight": true
+        },
+        "halo": {
+          "vertices": 512,
+          "faces": 1024,
+          "watertight": true
+        },
+        "inset": {
+          "vertices": 16,
+          "faces": 10,
+          "watertight": true
+        },
+        "lower": {
+          "vertices": 28,
+          "faces": 23,
+          "watertight": true
+        },
+        "lowerR": {
+          "vertices": 28,
+          "faces": 23,
+          "watertight": true
+        },
+        "rib": {
+          "vertices": 12,
+          "faces": 8,
+          "watertight": true
+        },
+        "ribR": {
+          "vertices": 12,
+          "faces": 8,
+          "watertight": true
+        },
+        "upper": {
+          "vertices": 28,
+          "faces": 23,
+          "watertight": true
+        },
+        "upperR": {
+          "vertices": 28,
+          "faces": 23,
+          "watertight": true
+        }
+      }
+    }
+  }
+]

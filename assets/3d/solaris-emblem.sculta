@@ -1,0 +1,38 @@
+# SolRelay Core Asset — solaris-emblem
+# SolRelay lotus crest: diamond energy core, symmetric lotus wings, coronal ring.
+
+# --- gilded diamond core with an orange energy inset ---
+_coreOuter = extrude2d([(0.00,1.42),(0.44,0.42),(0.62,0.00),(0.44,-0.42),(0.00,-1.42),(-0.44,-0.42),(-0.62,0.00),(-0.44,0.42)],0.02,0.24)
+core = _coreOuter | bevel(outer_rim,0.035,segs=1) | mat("sol_gold",color=(0.86,0.65,0.28),metallic=1.0,roughness=0.20)
+_coreInset = extrude2d([(0.00,0.96),(0.24,0.28),(0.36,0.00),(0.24,-0.28),(0.00,-0.96),(-0.24,-0.28),(-0.36,0.00),(-0.24,0.28)],0.22,0.30)
+inset = _coreInset | mat("sol_energy",color=(1.0,0.48,0.12),metallic=0.30,roughness=0.12,emissive=(0.72,0.20,0.02))
+
+# --- lotus upper wings: four raised petals, mirrored left/right ---
+_upper = extrude2d([(0.22,0.18),(0.36,0.90),(0.56,1.36),(0.78,1.28),(0.92,0.94),(0.80,0.52),(0.52,0.22)],0.02,0.22)
+upper = _upper | bevel(outer_rim,0.025,segs=1) | mat("sol_gold",color=(0.82,0.61,0.24),metallic=1.0,roughness=0.24)
+upperR = upper | scale(-1.0,1.0,1.0)
+
+# --- lotus lower wings: wide radial petals, mirrored left/right ---
+_lower = extrude2d([(0.30,0.04),(0.64,-0.18),(1.22,-0.42),(1.42,-0.80),(1.10,-1.06),(0.66,-0.92),(0.36,-0.54)],0.02,0.20)
+lower = _lower | bevel(outer_rim,0.025,segs=1) | mat("sol_gold",color=(0.86,0.66,0.28),metallic=1.0,roughness=0.22)
+lowerR = lower | scale(-1.0,1.0,1.0)
+
+# --- raised inner wing ribs for a two-layer relief ---
+_rib = extrude2d([(0.34,0.30),(0.46,0.90),(0.56,1.16),(0.62,1.10),(0.58,0.76),(0.44,0.30)],0.22,0.30)
+rib = _rib | mat("sol_gold",color=(0.92,0.73,0.36),metallic=1.0,roughness=0.18)
+ribR = rib | scale(-1.0,1.0,1.0)
+
+# --- coronal halo: double-tier gold annulus with four quadrant sun flares ---
+_haloA = pipe(1.96,1.88,0.10,segs=64)
+_haloB = pipe(2.10,2.02,0.10,segs=64)
+_haloFace = _haloA | add(_haloB)
+halo = _haloFace
+halo = halo | mat("sol_gold",color=(0.78,0.56,0.20),metallic=1.0,roughness=0.28)
+flareProfile = [(1.86,-0.09),(2.22,-0.03),(2.32,0.00),(2.22,0.03),(1.86,0.09)]
+_flare = extrude2d(flareProfile,-0.075,0.075) | bevel(outer_rim,0.01,segs=1) | mat("sol_gold",color=(0.92,0.73,0.36),metallic=1.0,roughness=0.18)
+flares = _flare | add(_flare | rot(0,0,90)) | add(_flare | rot(0,0,180)) | add(_flare | rot(0,0,270))
+
+# --- small suspended gems at the crown and base ---
+_crestGem = extrude2d([(0.00,0.22),(0.14,0.00),(0.00,-0.22),(-0.14,0.00)],0.02,0.22) | bevel(outer_rim,0.02,segs=1) | mat("sol_gold",color=(0.92,0.73,0.36),metallic=1.0,roughness=0.18)
+crestGem = _crestGem | move(0,1.54,0)
+baseGem = _crestGem | move(0,-1.58,0)
