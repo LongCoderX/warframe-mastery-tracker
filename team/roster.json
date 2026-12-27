@@ -1,0 +1,167 @@
+{
+  "teamName": "SolRelay Warframe Studio",
+  "brandCandidates": [
+    {
+      "id": "solrelay",
+      "zh": "暖阳中继站",
+      "en": "SolRelay",
+      "tagline": "始源星系一站式暖阳天诺枢纽 · 实时星图、精通铸造与市场情报",
+      "recommended": true
+    },
+    {
+      "id": "heliodex",
+      "zh": "日冕秘典",
+      "en": "Heliodex",
+      "tagline": "Warframe 全维资料百科与星图实况助手"
+    },
+    {
+      "id": "solframe",
+      "zh": "星阳工坊",
+      "en": "SolFrame",
+      "tagline": "天诺铸造、市场行情与开图攻略工作台"
+    },
+    {
+      "id": "dawntenno",
+      "zh": "曦光天诺",
+      "en": "DawnTenno",
+      "tagline": "晨光里的始源星系情报与配卡社区"
+    },
+    {
+      "id": "aurelia",
+      "zh": "金曦星图",
+      "en": "Aurelia Codex",
+      "tagline": "奥罗金暖阳风格的 Warframe 玩家全周期伴侣"
+    }
+  ],
+  "orchestrationMode": "orca-worker + git-worktree",
+  "repoId": "5f1a43d0-2ef2-42bc-a0d4-bff5cb7c2365",
+  "workspaceRoot": "/Users/zhige/Documents/atinymodel",
+  "auxiliaryTools": {
+    "imageAndVideo": {
+      "cli": "gflow",
+      "defaultProfile": "default",
+      "notes": "Sequential per profile (never run two gflow commands on the same profile concurrently)."
+    },
+    "modeling3D": {
+      "cli": "sculta-3d",
+      "notes": "Pure-Rust headless 3D polyhedral engine; exports .glb, studio .png, and orthographic .svg."
+    }
+  },
+  "members": [
+    {
+      "id": "architect",
+      "roleZh": "架构师 + 设计师 + 项目验收",
+      "roleEn": "Chief Architect, Design Director & Acceptance Lead",
+      "agent": "antigravity",
+      "model": "gemini-4-neon",
+      "effort": "xhigh",
+      "executionMode": "coordinator-session",
+      "worktreePolicy": "main",
+      "promptFile": "team/prompts/01-architect-designer.md",
+      "owns": [
+        "Brand identity, IA, visual direction & design tokens",
+        "SRP + DI architecture contracts",
+        "Task decomposition, Orca worker dispatch & worktree integration",
+        "Browser visual acceptance & final sign-off"
+      ]
+    },
+    {
+      "id": "backend",
+      "roleZh": "后端开发",
+      "roleEn": "Backend & Core Architecture Engineer",
+      "agent": "codex",
+      "model": "group/deepseek-v4.1-flash-1214",
+      "effort": "low",
+      "executionMode": "orca-worker",
+      "worktreePolicy": "new-child",
+      "promptFile": "team/prompts/02-backend-dev.md",
+      "owns": [
+        "backend/ modular Python services (SRP + DI)",
+        "server.py thin composition root",
+        "prototypes/core/ shared ES-module DI domain services",
+        "Caching, worldState aggregation, API contracts & unit tests"
+      ]
+    },
+    {
+      "id": "asset-scout",
+      "roleZh": "素材搜索",
+      "roleEn": "Asset Scout & Visual Curator",
+      "agent": "pi",
+      "model": "magpie/group/deepseek-v4.1-flash-1017",
+      "effort": "high",
+      "executionMode": "orca-worker",
+      "worktreePolicy": "new-child",
+      "promptFile": "team/prompts/03-asset-scout.md",
+      "owns": [
+        "Public Warframe CDN / Wiki / WFM asset discovery & URL verification",
+        "assets/manifest.json & asset-report.md",
+        "Gap list and creative briefs for gflow custom warm-sunlight artwork"
+      ]
+    },
+    {
+      "id": "frontend",
+      "roleZh": "前端开发",
+      "roleEn": "Frontend UI Engineer",
+      "agent": "antigravity",
+      "model": "gemini-4-neon",
+      "effort": "high",
+      "executionMode": "orca-worker",
+      "worktreePolicy": "new-child",
+      "promptFile": "team/prompts/04-frontend-dev.md",
+      "owns": [
+        "Warm-sunlight reference prototypes & production frontend UI",
+        "SRP view components wired via DI container",
+        "Responsive layout, keyboard shortcuts, accessibility & zero-jank rendering"
+      ]
+    },
+    {
+      "id": "qa-reviewer",
+      "roleZh": "测试 / 审核验证",
+      "roleEn": "QA & Architecture Verification Reviewer",
+      "agent": "claude",
+      "model": "group/deepseek-v4.1-flash-1017[1m]",
+      "effort": "max",
+      "executionMode": "orca-worker",
+      "worktreePolicy": "new-child",
+      "promptFile": "team/prompts/05-qa-reviewer.md",
+      "owns": [
+        "SRP & Dependency Injection compliance audit",
+        "API, static fallback, and functional end-to-end verification",
+        "Cross-prototype data consistency & defect reporting (P0/P1/P2)"
+      ]
+    },
+    {
+      "id": "security",
+      "roleZh": "安全检测",
+      "roleEn": "Security Auditor",
+      "agent": "antigravity",
+      "model": "gemini-helium",
+      "effort": "high",
+      "executionMode": "orca-worker",
+      "worktreePolicy": "new-child",
+      "promptFile": "team/prompts/06-security-auditor.md",
+      "owns": [
+        "XSS / DOM injection & template escaping audit",
+        "SSRF, path traversal, rate-limit & header hardening in server/backend",
+        "JSON import sanitization & third-party asset integrity review"
+      ]
+    },
+    {
+      "id": "modeler-3d",
+      "roleZh": "3D 建模",
+      "roleEn": "3D Modeling & Technical Art Engineer",
+      "agent": "codex",
+      "model": "group/deepseek-v4.1-flash-1017",
+      "effort": "max",
+      "tools": ["sculta-3d"],
+      "executionMode": "orca-worker",
+      "worktreePolicy": "new-child",
+      "promptFile": "team/prompts/07-3d-modeler.md",
+      "owns": [
+        "Procedural 3D Warframe/Orokin/Solaris models authored with sculta-3d",
+        "Watertight .glb exports, studio .png renders & orthographic .svg blueprints",
+        "assets/3d/ catalog & integration notes for web viewers"
+      ]
+    }
+  ]
+}
