@@ -239,5 +239,39 @@ class ImageCacheServiceTests(unittest.TestCase):
             self.assertIsNone(svc.get_image("../Ash.png"))
 
 
+class BountiesServiceTests(unittest.TestCase):
+    def test_translate_and_normalize_plains(self) -> None:
+        from backend.bounties_service import BountiesService, translate_reward
+
+        self.assertEqual(translate_reward("Aya", {}), "阿耶檀识")
+        self.assertEqual(translate_reward("Axi A25 Relic", {}), "后纪 A25 遗物")
+        self.assertEqual(translate_reward("Gara Chassis Blueprint", {}), "Gara 机体蓝图")
+        self.assertEqual(translate_reward("2X Familial Debt-Bond", {}), "2× 家族债券")
+
+        config = AppConfig.from_root()
+        catalog_repo = Mock()
+        catalog_repo.load_catalog.return_value = []
+        cache = Mock()
+        cache.get_or_fetch.side_effect = lambda key, ttl, loader, force=False: (loader(), 1000.0, False)
+        http = Mock()
+        http.get_json.return_value = [{
+            "syndicateKey": "Ostrons",
+            "expiry": "2026-12-27T14:30:00Z",
+            "jobs": [{
+                "type": "Sabotage Bounty",
+                "enemyLevels": [5, 15],
+                "standingStages": [390, 390],
+                "rewardPool": ["Aya", "Aya", "50 Endo"],
+            }],
+        }]
+        svc = BountiesService(catalog_repo, cache, http, config)
+        res = svc.get_data()
+        self.assertEqual(res["totalJobs"], 1)
+        self.assertEqual(len(res["plains"]), 3)
+        job = res["plains"][0]["jobs"][0]
+        self.assertEqual(job["titleZh"], "破坏赏金")
+        self.assertEqual([r["zh"] for r in job["rewards"]], ["阿耶檀识", "50 内融核心"])
+
+
 if __name__ == "__main__":
     unittest.main()

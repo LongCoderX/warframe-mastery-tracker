@@ -13,7 +13,7 @@ const QUEST_CATS = [
   { key: 'warframe', label: '战甲系列' },
 ];
 
-export function createTreeSidebarView({ el, mastery, quests, market, assets, utils, onNavigate }) {
+export function createTreeSidebarView({ el, mastery, quests, market, bounties, assets, utils, onNavigate }) {
   const { escapeHtml } = utils;
   const expanded = { arsenal: true, quests: true, market: true, guides: true };
 
@@ -51,6 +51,8 @@ export function createTreeSidebarView({ el, mastery, quests, market, assets, uti
     const qCats = questCatCounts();
     const junkTotal = market.getJunkSnapshot()?.items?.length || 0;
     const baroTotal = market.getBaroSnapshot()?.inventory?.length || 0;
+    const bountyAlerts = bounties?.evaluate?.()?.totalAlerts || 0;
+    const bountyJobs = bounties?.getSnapshot?.()?.totalJobs || 0;
     const modelsCount = assets.get3dCatalog().length;
 
     const arsenalChildren = [
@@ -113,6 +115,15 @@ export function createTreeSidebarView({ el, mastery, quests, market, assets, uti
             data-nav='{"section":"overview"}'>
             ${SVG.sun}
             <span class="tree-label">始源总览</span>
+          </button>
+        </div>
+        <div class="tree-node-row">
+          <span class="tree-spacer"></span>
+          <button type="button" class="tree-link${state.section === 'bounties' ? ' active' : ''}"
+            data-nav='{"section":"bounties"}'>
+            ${SVG.compass}
+            <span class="tree-label">全平原赏金监控</span>
+            <span class="tree-count">${bountyAlerts ? `🔔 ${bountyAlerts}` : `${bountyJobs}`}</span>
           </button>
         </div>
       </div>

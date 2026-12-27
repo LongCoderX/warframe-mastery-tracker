@@ -1,4 +1,5 @@
 import { createAppContainer } from '../core/container.js';
+import { createBountyBoardComponent } from '../core/bountyBoardComponent.js';
 import { createTopSearchView } from './views/topSearchView.js';
 import { createTreeSidebarView } from './views/treeSidebarView.js';
 import { createOverviewWikiView } from './views/overviewWikiView.js';
@@ -32,7 +33,7 @@ async function bootstrap() {
     return;
   }
 
-  const { mastery, market, quests, weekly, worldState, news, assets, utils, initialSnapshot } = app;
+  const { mastery, market, quests, weekly, worldState, news, bounties, assets, utils, initialSnapshot } = app;
   const state = {
     section: 'overview',
     arsenalGroup: 'all',
@@ -71,6 +72,7 @@ async function bootstrap() {
     views.top.render();
     views.tree.render(state);
     if (state.section === 'overview') views.overview.render(state.worldSnapshot);
+    else if (state.section === 'bounties') views.bounties.render(mainEl, { onRefresh: () => app.refreshAll({ force: true }) });
     else if (state.section === 'arsenal') views.catalog.render(state.arsenalGroup, state.selected);
     else if (state.section === 'quests') views.quests.render(state.questCat, state.selected);
     else if (state.section === 'market') views.market.render(state.marketTab);
@@ -142,7 +144,11 @@ async function bootstrap() {
   });
 
   views.tree = createTreeSidebarView({
-    el: treeEl, mastery, quests, market, assets, utils, onNavigate: navigate,
+    el: treeEl, mastery, quests, market, bounties, assets, utils, onNavigate: navigate,
+  });
+
+  views.bounties = createBountyBoardComponent({
+    bounties, assets, utils, onNotify: (msg) => { showToast(msg, 'ok'); views.tree.render(state); },
   });
 
   views.overview = createOverviewWikiView({
@@ -220,6 +226,7 @@ async function bootstrap() {
   setInterval(() => {
     views.inspector.updateCycles();
     if (state.section === 'overview') views.overview.updateCycles();
+    if (state.section === 'bounties') views.bounties.tick(mainEl);
   }, 1000);
 }
 

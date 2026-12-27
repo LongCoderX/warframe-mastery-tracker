@@ -1,4 +1,5 @@
 import { createAppContainer } from '../core/container.js';
+import { createBountyBoardComponent } from '../core/bountyBoardComponent.js';
 import { createTopCapsulesView } from './views/topCapsulesView.js';
 import { createCommunityFeedView } from './views/communityFeedView.js';
 import { createAssistantSidebarView } from './views/assistantSidebarView.js';
@@ -7,7 +8,7 @@ import { createMarketCardsView } from './views/marketCardsView.js';
 import { createQuestGuide3dView } from './views/questGuide3dView.js';
 
 const ROUTES = new Set([
-  'feed', 'arsenal', 'junk', 'baro', 'quests', 'builds', 'roadmap', 'showcase3d',
+  'feed', 'bounties', 'arsenal', 'junk', 'baro', 'quests', 'builds', 'roadmap', 'showcase3d',
 ]);
 
 async function bootstrap() {
@@ -76,6 +77,13 @@ async function bootstrap() {
     onStateChanged: () => renderAll(),
   });
 
+  const bountyBoard = createBountyBoardComponent({
+    bounties: container.bounties,
+    assets: container.assets,
+    utils: container.utils,
+    onNotify: showToast,
+  });
+
   const feedView = createCommunityFeedView({
     ...shared,
     onOpenItem: (id) => arsenalView.openDetail(id),
@@ -113,6 +121,7 @@ async function bootstrap() {
 
   function renderMain() {
     if (currentRoute === 'feed') feedView.render(mainEl);
+    else if (currentRoute === 'bounties') bountyBoard.render(mainEl, { onRefresh: async () => { snapshot = await container.refreshAll({ force: true }); } });
     else if (currentRoute === 'arsenal') arsenalView.render(mainEl);
     else if (currentRoute === 'junk' || currentRoute === 'baro') marketView.render(mainEl, currentRoute);
     else questGuideView.render(mainEl, currentRoute);
@@ -141,7 +150,10 @@ async function bootstrap() {
     if (ROUTES.has(next) && next !== currentRoute) navigate(next);
   });
 
-  const timer = window.setInterval(() => assistantView.tick(sidebarEl), 1000);
+  const timer = window.setInterval(() => {
+    assistantView.tick(sidebarEl);
+    if (currentRoute === 'bounties') bountyBoard.tick(mainEl);
+  }, 1000);
   window.addEventListener('beforeunload', () => window.clearInterval(timer));
 }
 

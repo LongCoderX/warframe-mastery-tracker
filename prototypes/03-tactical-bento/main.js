@@ -1,4 +1,5 @@
 import { createAppContainer } from '../core/container.js';
+import { createBountyBoardComponent } from '../core/bountyBoardComponent.js';
 import { createBentoDashboardView } from './views/bentoDashboardView.js';
 import { createArsenalDeckView } from './views/arsenalDeckView.js';
 import { createMarketTerminalView } from './views/marketTerminalView.js';
@@ -6,7 +7,7 @@ import { createQuestBoardView } from './views/questBoardView.js';
 import { createGuidesPanelView } from './views/guidesPanelView.js';
 import { createItemModalView } from './views/itemModalView.js';
 
-const ROUTES = new Set(['dashboard', 'arsenal', 'market', 'quests', 'guides']);
+const ROUTES = new Set(['dashboard', 'arsenal', 'market', 'quests', 'bounties', 'guides']);
 
 async function bootstrap() {
   const stageEl = document.getElementById('appStage');
@@ -85,12 +86,21 @@ async function bootstrap() {
     arsenal: createArsenalDeckView(viewDeps),
     market: createMarketTerminalView(viewDeps),
     quests: createQuestBoardView(viewDeps),
+    bounties: createBountyBoardComponent({
+      bounties: container.bounties,
+      assets: container.assets,
+      utils: container.utils,
+    }),
     guides: createGuidesPanelView(viewDeps),
   };
 
   function renderCurrentView() {
     const view = views[currentRoute] || views.dashboard;
-    view.render(stageEl);
+    if (currentRoute === 'bounties') {
+      view.render(stageEl, { onRefresh: async () => { snapshot = await container.refreshAll({ force: true }); } });
+    } else {
+      view.render(stageEl);
+    }
     syncTopbar();
   }
 
@@ -109,6 +119,13 @@ async function bootstrap() {
       renderCurrentView();
     } finally {
       refreshBtn.classList.remove('is-busy');
+    }
+  });
+
+  window.addEventListener('solrelay:data-updated', (e) => {
+    if (e?.detail) {
+      snapshot = e.detail;
+      renderCurrentView();
     }
   });
 

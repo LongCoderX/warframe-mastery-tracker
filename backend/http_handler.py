@@ -163,6 +163,7 @@ def create_handler_class(
             force = want_force and not head_only and allow_force_refresh(parsed.path)
             routes = {
                 "/api/worldstate": lambda: container.worldstate_service.get_data(force=force),
+                "/api/bounties": lambda: container.get_market_fast("bounties", force=force),
                 "/api/market/junk": lambda: container.get_market_fast("junk", force=force),
                 "/api/market/baro": lambda: container.get_market_fast("baro", force=force),
                 "/api/market/health": lambda: {"ok": True, "time": iso(time.time())},

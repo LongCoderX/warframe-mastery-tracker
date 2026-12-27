@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from .baro_service import BaroService
+from .bounties_service import BountiesService
 from .cache import DiskCacheStore
 from .catalog import CatalogRepository
 from .config import AppConfig
@@ -65,6 +66,13 @@ class ServiceContainer:
             self.config,
             logger=self.log,
         )
+        self.bounties_service = BountiesService(
+            self.catalog_repo,
+            self.cache_store,
+            self.base_http_client,
+            self.config,
+            logger=self.log,
+        )
         self.image_cache_service = ImageCacheService(
             featured_dir=Path(self.config.root_dir) / "assets" / "items",
             cache_dir=Path(self.config.cache_dir) / "img",
@@ -90,7 +98,11 @@ class ServiceContainer:
 
     def get_market_fast(self, kind: str, *, force: bool = False) -> dict:
         """Serve instant cached/snapshot data without blocking cold start, refreshing in background."""
-        service = self.junk_service if kind == "junk" else self.baro_service
+        service = {
+            "junk": self.junk_service,
+            "baro": self.baro_service,
+            "bounties": self.bounties_service,
+        }[kind]
         if not force and not self._warm_ready.get(kind):
             snap = self.read_static_snapshot(kind)
             if snap:
@@ -123,6 +135,7 @@ class ServiceContainer:
         services = (
             ("junk", self.junk_service.get_data),
             ("baro", self.baro_service.get_data),
+            ("bounties", self.bounties_service.get_data),
             ("worldstate", self.worldstate_service.get_data),
         )
         for name, fetch in services:

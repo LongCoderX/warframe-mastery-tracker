@@ -8,6 +8,7 @@ import { QuestService } from './questService.js';
 import { WeeklyService } from './weeklyService.js';
 import { NewsGuideService } from './newsGuideService.js';
 import { AssetResolver } from './assetResolver.js';
+import { BountyWatchService } from './bountyWatchService.js';
 
 const FRESH_TTL_MS = 5 * 60 * 1000;
 
@@ -78,6 +79,7 @@ export async function createAppContainer(options = {}) {
   });
   const weekly = new WeeklyService({ storage, clock });
   const news = new NewsGuideService();
+  const bounties = new BountyWatchService({ storage, win, clock });
   const assets = new AssetResolver({
     basePath,
     manifest: assetConfig.manifest,
@@ -99,6 +101,12 @@ export async function createAppContainer(options = {}) {
     repo.sources.baro = 'cached';
   }
 
+  let bountySnap = pickBetterSnapshot(bounties.getSnapshot(), embedded?.bounties);
+  if (bountySnap) {
+    bounties.ingestSnapshot(bountySnap);
+    repo.sources.bounties = 'cached';
+  }
+
   const cachedWorld = storage.get('worldState.last', null);
   const initialWorld = await worldState.getSnapshot(cachedWorld || null);
 
@@ -108,12 +116,17 @@ export async function createAppContainer(options = {}) {
     quests.setCatalog(refreshed.data.quests, refreshed.data.questArcs);
     if (refreshed.junk) market.ingestJunk(refreshed.junk);
     if (refreshed.baro) market.ingestBaro(refreshed.baro);
+    if (refreshed.bounties) {
+      bounties.ingestSnapshot(refreshed.bounties);
+      bounties.triggerNotifications(refreshed.bounties);
+    }
     if (refreshed.worldState) storage.set('worldState.last', refreshed.worldState);
     const world = await worldState.getSnapshot(refreshed.worldState);
     const snapshot = {
       data: refreshed.data,
       junk: refreshed.junk || market.getJunkSnapshot(),
       baro: refreshed.baro || market.getBaroSnapshot(),
+      bounties: refreshed.bounties || bounties.getSnapshot(),
       worldState: world,
       sources: { ...repo.sources },
     };
@@ -127,6 +140,7 @@ export async function createAppContainer(options = {}) {
     data: initialData,
     junk,
     baro,
+    bounties: bountySnap,
     worldState: initialWorld,
     sources: { ...repo.sources },
   };
@@ -135,7 +149,7 @@ export async function createAppContainer(options = {}) {
   const isFile = win?.location?.protocol === 'file:';
   const nowMs = clock();
   const needsRevalidate = !isFile && (
-    !junk || !baro || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs)
+    !junk || !baro || !bountySnap || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs)
   );
   if (needsRevalidate) {
     Promise.resolve().then(() => refreshAll({ force: false }).catch(() => {}));
@@ -151,6 +165,7 @@ export async function createAppContainer(options = {}) {
     quests,
     weekly,
     news,
+    bounties,
     assets,
     initialSnapshot,
     refreshAll,

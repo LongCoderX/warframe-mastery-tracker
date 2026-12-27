@@ -1,4 +1,5 @@
 import { createAppContainer } from '../core/container.js';
+import { createBountyBoardComponent } from '../core/bountyBoardComponent.js';
 import { createHeaderTickerView } from './views/headerTickerView.js';
 import { createFrontpageView } from './views/frontpageView.js';
 import { createArsenalView } from './views/arsenalView.js';
@@ -6,7 +7,7 @@ import { createMarketView } from './views/marketView.js';
 import { createQuestWeeklyView } from './views/questWeeklyView.js';
 import { createDetailDrawerView } from './views/detailDrawerView.js';
 
-const VALID_CHANNELS = new Set(['frontpage', 'arsenal', 'market', 'quests', 'weekly']);
+const VALID_CHANNELS = new Set(['frontpage', 'bounties', 'arsenal', 'market', 'quests', 'weekly']);
 
 function readHashChannel() {
   const raw = String(window.location.hash || '').replace(/^#/, '').split('?')[0];
@@ -97,10 +98,18 @@ async function bootstrap() {
     utils: container.utils,
   });
 
+  const bountyBoard = createBountyBoardComponent({
+    bounties: container.bounties,
+    assets: container.assets,
+    utils: container.utils,
+  });
+
   function renderActiveChannel() {
     headerView.setActiveChannel(activeChannel);
     if (activeChannel === 'frontpage') {
       frontpageView.render(lastSnapshot?.worldState);
+    } else if (activeChannel === 'bounties') {
+      bountyBoard.render(viewRoot, { onRefresh: () => handleRefresh() });
     } else if (activeChannel === 'arsenal') {
       arsenalView.render();
     } else if (activeChannel === 'market') {
@@ -160,6 +169,7 @@ async function bootstrap() {
     const baro = container.market.getBaroSnapshot();
     headerView.tick(cycles, baro);
     if (activeChannel === 'frontpage') frontpageView.tick(cycles);
+    if (activeChannel === 'bounties') bountyBoard.tick(viewRoot);
   }, 1000);
 }
 

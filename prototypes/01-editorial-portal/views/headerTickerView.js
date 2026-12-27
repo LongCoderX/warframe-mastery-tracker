@@ -1,5 +1,6 @@
 const CHANNELS = [
   { id: 'frontpage', label: '今日头版' },
+  { id: 'bounties', label: '平原赏金' },
   { id: 'arsenal', label: '军械库图鉴' },
   { id: 'market', label: '虚空市集' },
   { id: 'quests', label: '任务与开图' },

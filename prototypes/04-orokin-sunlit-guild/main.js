@@ -50,10 +50,15 @@ async function bootstrap() {
     quests: container.quests,
     weekly: container.weekly,
     news: container.news,
+    bounties: container.bounties,
     assets: container.assets,
     utils: container.utils,
     drawerHost,
     getSnapshot: () => snapshot,
+    onRefresh: async () => {
+      snapshot = await container.refreshAll({ force: true });
+      renderAll();
+    },
     onNavigate: navigate,
     onStateChanged: () => renderAll(),
   };
@@ -96,6 +101,13 @@ async function bootstrap() {
       renderAll();
     } finally {
       refreshBtn.classList.remove('is-busy');
+    }
+  });
+
+  window.addEventListener('solrelay:data-updated', (e) => {
+    if (e?.detail) {
+      snapshot = e.detail;
+      renderAll();
     }
   });
 

@@ -15,6 +15,7 @@ PROTOS = ROOT / "prototypes"
 EMBED_SOURCES = {
     "junk": ROOT / "market" / "junk.json",
     "baro": ROOT / "market" / "baro.json",
+    "bounties": ROOT / "market" / "bounties.json",
     "manifest": ROOT / "assets" / "manifest.json",
     "models3d": ROOT / "assets" / "3d" / "catalog.json",
     "showcaseMeta": ROOT / "assets" / "showcase-meta.json",

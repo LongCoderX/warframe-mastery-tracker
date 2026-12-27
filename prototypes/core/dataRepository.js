@@ -97,6 +97,24 @@ export class DataRepository {
     return null;
   }
 
+  async loadBounties({ refresh = false } = {}) {
+    const suffix = refresh ? '?refresh=1' : '';
+    const isFile = this.win?.location?.protocol === 'file:';
+    if (!isFile) {
+      const data = await this._firstJson('bounties', [
+        [`/api/bounties${suffix}`, 'api'],
+        [`${this.basePath}market/bounties.json`, 'static'],
+      ]);
+      if (data) return data;
+    }
+    const embedded = this._embedded('bounties');
+    if (embedded) {
+      this.sources.bounties = 'embedded';
+      return embedded;
+    }
+    return null;
+  }
+
   async loadWorldState() {
     if (this.win?.location?.protocol === 'file:') {
       this.sources.worldstate = 'offline';
@@ -136,12 +154,13 @@ export class DataRepository {
 
   async refreshAll({ force = false } = {}) {
     const data = this.getStaticData();
-    const [junk, baro, worldState, assets] = await Promise.all([
+    const [junk, baro, bounties, worldState, assets] = await Promise.all([
       this.loadMarketJunk({ refresh: force }),
       this.loadMarketBaro({ refresh: force }),
+      this.loadBounties({ refresh: force }),
       this.loadWorldState(),
       this.loadAssetConfigs(),
     ]);
-    return { data, junk, baro, worldState, assets };
+    return { data, junk, baro, bounties, worldState, assets };
   }
 }

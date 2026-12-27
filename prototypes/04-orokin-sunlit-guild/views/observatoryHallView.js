@@ -1,3 +1,5 @@
+import { createBountyBoardComponent } from '../../core/bountyBoardComponent.js';
+
 const REALMS = [
   { key: 'cetus', icon: 'cetus-sun', subtitle: '地球 · 夜灵平野', coolStates: new Set(['night']) },
   { key: 'vallis', icon: 'vallis-thermia', subtitle: '金星 · 福尔图娜', coolStates: new Set(['cold']) },
@@ -7,9 +9,10 @@ const REALMS = [
 const DIAL_CIRC = 2 * Math.PI * 52;
 
 export function createObservatoryHallView(deps) {
-  const { worldState, weekly, news, assets, utils, getSnapshot, onStateChanged } = deps;
+  const { worldState, weekly, news, bounties, assets, utils, getSnapshot, onRefresh, onStateChanged } = deps;
   const esc = utils.escapeHtml;
   const brief = news.getVersionBrief();
+  const bountyBoard = createBountyBoardComponent({ bounties, assets, utils });
   let lastCycleSig = '';
 
   function weeklyResetSeconds(snap) {
@@ -137,7 +140,9 @@ export function createObservatoryHallView(deps) {
     const cycles = worldState.getCycles();
     const ws = getSnapshot()?.worldState || null;
     const wSnap = weekly.getSnapshot();
-    rootEl.innerHTML = `${renderAstrolabes(cycles, ws)}${renderWeeklySection(wSnap)}${renderDispatchSection(ws)}`;
+    rootEl.innerHTML = `${renderAstrolabes(cycles, ws)}<div id="obsBountySlot"></div>${renderWeeklySection(wSnap)}${renderDispatchSection(ws)}`;
+    const bountySlot = rootEl.querySelector('#obsBountySlot');
+    if (bountySlot) bountyBoard.render(bountySlot, { onRefresh });
 
     rootEl.onclick = (event) => {
       const btn = event.target.closest('[data-weekly-toggle]');
@@ -158,6 +163,7 @@ export function createObservatoryHallView(deps) {
     const wEl = rootEl.querySelector('[data-weekly-countdown]');
     const rem = weeklyResetSeconds(weekly.getSnapshot());
     if (wEl && rem != null) wEl.textContent = utils.formatCountdown(rem);
+    bountyBoard.tick(rootEl.querySelector('#obsBountySlot'));
   }
 
   return { render, tick };
