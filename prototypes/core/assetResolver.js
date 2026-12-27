@@ -16,10 +16,23 @@ function isBlockedWfmUrl(url) {
   return /^https?:\/\/warframe\.market\/static\/assets\//i.test(String(url || ''));
 }
 
+function isLocalHttpServer(win) {
+  try {
+    const proto = win?.location?.protocol;
+    const host = win?.location?.hostname;
+    return (proto === 'http:' || proto === 'https:') && (host === '127.0.0.1' || host === 'localhost');
+  } catch {
+    return false;
+  }
+}
+
 export class AssetResolver {
-  constructor({ basePath = '../../', manifest = {}, models3d = [], items = [] } = {}) {
+  constructor({ basePath = '../../', manifest = {}, models3d = [], items = [], win = null } = {}) {
     this.basePath = baseWithSlash(basePath);
     this.manifest = manifest || {};
+    this.win = win || globalThis.window || null;
+    this.useLocalImgProxy = isLocalHttpServer(this.win);
+    this.localItems = new Set(Array.isArray(this.manifest.localCachedItems) ? this.manifest.localCachedItems : []);
     this.models3dList = Array.isArray(models3d) ? models3d : [];
     this.models3dById = new Map(this.models3dList.map((m) => [m.id, m]));
     this.itemImgByName = new Map();
@@ -46,12 +59,32 @@ export class AssetResolver {
   _wfcdUrl(imgName, baseIndex = 0) {
     if (!imgName) return '';
     const clean = String(imgName).replace(/^\/+/, '');
+    if (clean.includes('..') || clean.includes('\\')) return '';
     const base = this.wfcdBases[baseIndex] || DEFAULT_WFCD_PRIMARY;
     return `${base}${encodeURIComponent(clean).replace(/%2F/g, '/')}`;
   }
 
+  _itemUrlCandidates(imgName) {
+    const clean = String(imgName || '').replace(/^\/+/, '');
+    if (!clean || clean.includes('..') || clean.includes('\\')) return [];
+    const urls = [];
+    if (this.localItems.has(clean)) {
+      urls.push(this._localPath(`assets/items/${clean}`));
+    }
+    if (this.useLocalImgProxy) {
+      urls.push(`/api/img/${encodeURIComponent(clean)}`);
+    }
+    for (let i = 0; i < this.wfcdBases.length; i += 1) {
+      urls.push(this._wfcdUrl(clean, i));
+    }
+    return urls;
+  }
+
   resolveItemIcon(item = {}, baseIndex = 0) {
-    if (item?.img) return this._wfcdUrl(item.img, baseIndex);
+    if (item?.img) {
+      const chain = this._itemUrlCandidates(item.img);
+      return chain[baseIndex] || chain[0] || this.resolveIcon('solrelay-mark');
+    }
     if (item?.icon && !isBlockedWfmUrl(item.icon)) {
       return isRemoteOrData(item.icon) ? safeUrl(item.icon) : this._localPath(item.icon);
     }
@@ -59,18 +92,12 @@ export class AssetResolver {
   }
 
   resolveItemFallbackChain(item = {}) {
-    const urls = [];
-    if (item?.img) {
-      for (let i = 0; i < this.wfcdBases.length; i += 1) {
-        urls.push(this._wfcdUrl(item.img, i));
-      }
-    }
+    const urls = item?.img ? this._itemUrlCandidates(item.img) : [];
     urls.push(this.resolveIcon('solrelay-mark'));
     return urls;
   }
 
   resolveMarketIcon(item = {}) {
-    // Warframe Market static assets return Cloudflare 403; map to parent WFCD item img first.
     const candidates = [
       item.rootZh,
       item.zh?.replace(/\s+(总图|蓝图|机体|头部神经光元|系统|枪管|枪机|枪托|刀刃|握柄|弦|弓臂|链路|外壳|圆盘|护手).*$/, ''),
@@ -78,7 +105,10 @@ export class AssetResolver {
     ];
     for (const key of candidates) {
       const hit = key && this.itemImgByName.get(String(key).trim().toLowerCase());
-      if (hit) return this._wfcdUrl(hit, 0);
+      if (hit) {
+        const urls = this._itemUrlCandidates(hit);
+        if (urls[0]) return urls[0];
+      }
     }
     return this.resolveIcon(item.ducats ? 'ducat-coin' : 'baro-prism');
   }
@@ -91,7 +121,8 @@ export class AssetResolver {
   }
 
   resolveGenerated(name) {
-    const file = /\.(png|webp|jpg|jpeg|svg)$/i.test(String(name)) ? String(name) : `${name}.png`;
+    const raw = String(name || '').replace(/\.png$/i, '.webp');
+    const file = /\.(webp|png|jpg|jpeg|svg)$/i.test(raw) ? raw : `${raw}.webp`;
     const rel = file.startsWith('assets/') ? file : `assets/generated/${file}`;
     return this._localPath(rel);
   }
@@ -115,7 +146,10 @@ export class AssetResolver {
   }
 
   getFeaturedItems() {
-    return Array.isArray(this.manifest.featuredItems) ? this.manifest.featuredItems : [];
+    return (Array.isArray(this.manifest.featuredItems) ? this.manifest.featuredItems : []).map((it) => ({
+      ...it,
+      url: this.resolveItemIcon(it),
+    }));
   }
 
   fallbackSvg(label = 'SolRelay') {

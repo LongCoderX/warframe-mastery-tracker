@@ -218,5 +218,26 @@ class ServerFacadeCompatibilityTests(unittest.TestCase):
         self.assertTrue(callable(server.get_baro_data))
 
 
+class ImageCacheServiceTests(unittest.TestCase):
+    def test_safe_name_and_local_cache_hit(self) -> None:
+        from backend.image_cache_service import ImageCacheService, is_safe_image_name
+
+        self.assertTrue(is_safe_image_name("Ash.png"))
+        self.assertFalse(is_safe_image_name("../etc/passwd"))
+        self.assertFalse(is_safe_image_name("evil.svg"))
+        with tempfile.TemporaryDirectory() as tmp:
+            feat = Path(tmp) / "featured"
+            cache = Path(tmp) / "cache"
+            feat.mkdir()
+            sample = b"\x89PNG\r\n\x1a\n" + b"0" * 200
+            (feat / "Ash.png").write_bytes(sample)
+            svc = ImageCacheService(featured_dir=feat, cache_dir=cache, bases=())
+            res = svc.get_image("Ash.png")
+            self.assertIsNotNone(res)
+            self.assertEqual(res[0], sample)
+            self.assertEqual(res[1], "image/png")
+            self.assertIsNone(svc.get_image("../Ash.png"))
+
+
 if __name__ == "__main__":
     unittest.main()

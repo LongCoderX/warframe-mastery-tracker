@@ -9,10 +9,19 @@ import { WeeklyService } from './weeklyService.js';
 import { NewsGuideService } from './newsGuideService.js';
 import { AssetResolver } from './assetResolver.js';
 
+const FRESH_TTL_MS = 5 * 60 * 1000;
+
+function isFreshSnapshot(snapshot, nowMs) {
+  const ts = Date.parse(snapshot?.fetchedAt || '');
+  return Number.isFinite(ts) && (nowMs - ts) < FRESH_TTL_MS;
+}
+
 export async function createAppContainer(options = {}) {
   const basePath = String(options.basePath ?? '../../').replace(/\/?$/, '/');
   const win = options.win || globalThis.window || globalThis;
   const fetcher = options.fetcher || win.fetch?.bind(win) || globalThis.fetch?.bind(globalThis);
+  const clock = options.clock || (() => Date.now());
+
   let browserStorage = null;
   try {
     browserStorage = win.localStorage || null;
@@ -22,9 +31,16 @@ export async function createAppContainer(options = {}) {
   const storage = new LocalStorageAdapter(browserStorage, { namespace: 'solrelay' });
   const repo = new DataRepository({ win, fetcher, basePath });
   const initialData = await repo.initialize();
-  const assetConfig = await repo.loadAssetConfigs();
 
-  const worldState = new WorldStateService({ clock: options.clock, dataRepo: repo });
+  // Instant 0ms bootstrap from embedded manifest/3D/market snapshots + localStorage cache (SWR).
+  const embedded = win?.__SOLRELAY_EMBED__ && typeof win.__SOLRELAY_EMBED__ === 'object'
+    ? win.__SOLRELAY_EMBED__
+    : null;
+  const assetConfig = embedded?.manifest && embedded?.models3d
+    ? { manifest: embedded.manifest, models3d: embedded.models3d }
+    : await repo.loadAssetConfigs();
+
+  const worldState = new WorldStateService({ clock, dataRepo: repo });
   const mastery = new MasteryService({
     storage,
     items: initialData.items,
@@ -36,14 +52,37 @@ export async function createAppContainer(options = {}) {
     quests: initialData.quests,
     questArcs: initialData.questArcs,
   });
-  const weekly = new WeeklyService({ storage, clock: options.clock });
+  const weekly = new WeeklyService({ storage, clock });
   const news = new NewsGuideService();
   const assets = new AssetResolver({
     basePath,
     manifest: assetConfig.manifest,
     models3d: assetConfig.models3d,
     items: initialData.items,
+    win,
   });
+
+  // Seed market instantly from localStorage or embedded snapshot (zero network wait!).
+  let junk = market.getJunkSnapshot();
+  if (!junk && embedded?.junk) {
+    market.ingestJunk(embedded.junk);
+    junk = embedded.junk;
+    repo.sources.junk = 'cached';
+  } else if (junk) {
+    repo.sources.junk = 'cached';
+  }
+
+  let baro = market.getBaroSnapshot();
+  if (!baro && embedded?.baro) {
+    market.ingestBaro(embedded.baro);
+    baro = embedded.baro;
+    repo.sources.baro = 'cached';
+  } else if (baro) {
+    repo.sources.baro = 'cached';
+  }
+
+  const cachedWorld = storage.get('worldState.last', null);
+  const initialWorld = await worldState.getSnapshot(cachedWorld || null);
 
   async function refreshAll({ force = false } = {}) {
     const refreshed = await repo.refreshAll({ force });
@@ -51,17 +90,39 @@ export async function createAppContainer(options = {}) {
     quests.setCatalog(refreshed.data.quests, refreshed.data.questArcs);
     if (refreshed.junk) market.ingestJunk(refreshed.junk);
     if (refreshed.baro) market.ingestBaro(refreshed.baro);
+    if (refreshed.worldState) storage.set('worldState.last', refreshed.worldState);
     const world = await worldState.getSnapshot(refreshed.worldState);
-    return {
+    const snapshot = {
       data: refreshed.data,
-      junk: refreshed.junk,
-      baro: refreshed.baro,
+      junk: refreshed.junk || market.getJunkSnapshot(),
+      baro: refreshed.baro || market.getBaroSnapshot(),
       worldState: world,
       sources: { ...repo.sources },
     };
+    if (typeof win.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      win.dispatchEvent(new CustomEvent('solrelay:data-updated', { detail: snapshot }));
+    }
+    return snapshot;
   }
 
-  const initialSnapshot = await refreshAll({ force: false });
+  const initialSnapshot = {
+    data: initialData,
+    junk,
+    baro,
+    worldState: initialWorld,
+    sources: { ...repo.sources },
+  };
+
+  // Stale-while-revalidate: never block initial render; refresh quietly only if stale on HTTP.
+  const isFile = win?.location?.protocol === 'file:';
+  const nowMs = clock();
+  const needsRevalidate = !isFile && (
+    !junk || !baro || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs)
+  );
+  if (needsRevalidate) {
+    Promise.resolve().then(() => refreshAll({ force: false }).catch(() => {}));
+  }
+
   return {
     utils: uiUtils,
     storage,

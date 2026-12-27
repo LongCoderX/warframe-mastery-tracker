@@ -1085,11 +1085,23 @@
   function isBlockedWfmUrl(url) {
     return /^https?:\/\/warframe\.market\/static\/assets\//i.test(String(url || ""));
   }
+  function isLocalHttpServer(win) {
+    try {
+      const proto = win?.location?.protocol;
+      const host = win?.location?.hostname;
+      return (proto === "http:" || proto === "https:") && (host === "127.0.0.1" || host === "localhost");
+    } catch {
+      return false;
+    }
+  }
 
   class AssetResolver {
-    constructor({ basePath = "../../", manifest = {}, models3d = [], items = [] } = {}) {
+    constructor({ basePath = "../../", manifest = {}, models3d = [], items = [], win = null } = {}) {
       this.basePath = baseWithSlash(basePath);
       this.manifest = manifest || {};
+      this.win = win || globalThis.window || null;
+      this.useLocalImgProxy = isLocalHttpServer(this.win);
+      this.localItems = new Set(Array.isArray(this.manifest.localCachedItems) ? this.manifest.localCachedItems : []);
       this.models3dList = Array.isArray(models3d) ? models3d : [];
       this.models3dById = new Map(this.models3dList.map((m) => [m.id, m]));
       this.itemImgByName = new Map;
@@ -1120,24 +1132,39 @@
       if (!imgName)
         return "";
       const clean = String(imgName).replace(/^\/+/, "");
+      if (clean.includes("..") || clean.includes("\\"))
+        return "";
       const base = this.wfcdBases[baseIndex] || DEFAULT_WFCD_PRIMARY;
       return `${base}${encodeURIComponent(clean).replace(/%2F/g, "/")}`;
     }
+    _itemUrlCandidates(imgName) {
+      const clean = String(imgName || "").replace(/^\/+/, "");
+      if (!clean || clean.includes("..") || clean.includes("\\"))
+        return [];
+      const urls = [];
+      if (this.localItems.has(clean)) {
+        urls.push(this._localPath(`assets/items/${clean}`));
+      }
+      if (this.useLocalImgProxy) {
+        urls.push(`/api/img/${encodeURIComponent(clean)}`);
+      }
+      for (let i = 0;i < this.wfcdBases.length; i += 1) {
+        urls.push(this._wfcdUrl(clean, i));
+      }
+      return urls;
+    }
     resolveItemIcon(item = {}, baseIndex = 0) {
-      if (item?.img)
-        return this._wfcdUrl(item.img, baseIndex);
+      if (item?.img) {
+        const chain = this._itemUrlCandidates(item.img);
+        return chain[baseIndex] || chain[0] || this.resolveIcon("solrelay-mark");
+      }
       if (item?.icon && !isBlockedWfmUrl(item.icon)) {
         return isRemoteOrData(item.icon) ? safeUrl(item.icon) : this._localPath(item.icon);
       }
       return this.resolveIcon("solrelay-mark");
     }
     resolveItemFallbackChain(item = {}) {
-      const urls = [];
-      if (item?.img) {
-        for (let i = 0;i < this.wfcdBases.length; i += 1) {
-          urls.push(this._wfcdUrl(item.img, i));
-        }
-      }
+      const urls = item?.img ? this._itemUrlCandidates(item.img) : [];
       urls.push(this.resolveIcon("solrelay-mark"));
       return urls;
     }
@@ -1149,8 +1176,11 @@
       ];
       for (const key of candidates) {
         const hit = key && this.itemImgByName.get(String(key).trim().toLowerCase());
-        if (hit)
-          return this._wfcdUrl(hit, 0);
+        if (hit) {
+          const urls = this._itemUrlCandidates(hit);
+          if (urls[0])
+            return urls[0];
+        }
       }
       return this.resolveIcon(item.ducats ? "ducat-coin" : "baro-prism");
     }
@@ -1161,7 +1191,8 @@
       return this._localPath(rel);
     }
     resolveGenerated(name) {
-      const file = /\.(png|webp|jpg|jpeg|svg)$/i.test(String(name)) ? String(name) : `${name}.png`;
+      const raw = String(name || "").replace(/\.png$/i, ".webp");
+      const file = /\.(webp|png|jpg|jpeg|svg)$/i.test(raw) ? raw : `${raw}.webp`;
       const rel = file.startsWith("assets/") ? file : `assets/generated/${file}`;
       return this._localPath(rel);
     }
@@ -1186,7 +1217,10 @@
       return this.fallbackSvg(id);
     }
     getFeaturedItems() {
-      return Array.isArray(this.manifest.featuredItems) ? this.manifest.featuredItems : [];
+      return (Array.isArray(this.manifest.featuredItems) ? this.manifest.featuredItems : []).map((it) => ({
+        ...it,
+        url: this.resolveItemIcon(it)
+      }));
     }
     fallbackSvg(label = "SolRelay") {
       const text = escapeHtml(String(label || "SolRelay").slice(0, 14));
@@ -1218,10 +1252,16 @@
   }
 
   // prototypes/core/container.js
+  var FRESH_TTL_MS = 5 * 60 * 1000;
+  function isFreshSnapshot(snapshot, nowMs) {
+    const ts = Date.parse(snapshot?.fetchedAt || "");
+    return Number.isFinite(ts) && nowMs - ts < FRESH_TTL_MS;
+  }
   async function createAppContainer(options = {}) {
     const basePath = String(options.basePath ?? "../../").replace(/\/?$/, "/");
     const win = options.win || globalThis.window || globalThis;
     const fetcher = options.fetcher || win.fetch?.bind(win) || globalThis.fetch?.bind(globalThis);
+    const clock = options.clock || (() => Date.now());
     let browserStorage = null;
     try {
       browserStorage = win.localStorage || null;
@@ -1231,8 +1271,9 @@
     const storage = new LocalStorageAdapter(browserStorage, { namespace: "solrelay" });
     const repo = new DataRepository({ win, fetcher, basePath });
     const initialData = await repo.initialize();
-    const assetConfig = await repo.loadAssetConfigs();
-    const worldState = new WorldStateService({ clock: options.clock, dataRepo: repo });
+    const embedded = win?.__SOLRELAY_EMBED__ && typeof win.__SOLRELAY_EMBED__ === "object" ? win.__SOLRELAY_EMBED__ : null;
+    const assetConfig = embedded?.manifest && embedded?.models3d ? { manifest: embedded.manifest, models3d: embedded.models3d } : await repo.loadAssetConfigs();
+    const worldState = new WorldStateService({ clock, dataRepo: repo });
     const mastery = new MasteryService({
       storage,
       items: initialData.items,
@@ -1244,14 +1285,33 @@
       quests: initialData.quests,
       questArcs: initialData.questArcs
     });
-    const weekly = new WeeklyService({ storage, clock: options.clock });
+    const weekly = new WeeklyService({ storage, clock });
     const news = new NewsGuideService;
     const assets = new AssetResolver({
       basePath,
       manifest: assetConfig.manifest,
       models3d: assetConfig.models3d,
-      items: initialData.items
+      items: initialData.items,
+      win
     });
+    let junk = market.getJunkSnapshot();
+    if (!junk && embedded?.junk) {
+      market.ingestJunk(embedded.junk);
+      junk = embedded.junk;
+      repo.sources.junk = "cached";
+    } else if (junk) {
+      repo.sources.junk = "cached";
+    }
+    let baro = market.getBaroSnapshot();
+    if (!baro && embedded?.baro) {
+      market.ingestBaro(embedded.baro);
+      baro = embedded.baro;
+      repo.sources.baro = "cached";
+    } else if (baro) {
+      repo.sources.baro = "cached";
+    }
+    const cachedWorld = storage.get("worldState.last", null);
+    const initialWorld = await worldState.getSnapshot(cachedWorld || null);
     async function refreshAll({ force = false } = {}) {
       const refreshed = await repo.refreshAll({ force });
       mastery.setCatalog(refreshed.data.items, refreshed.data.groups);
@@ -1260,16 +1320,34 @@
         market.ingestJunk(refreshed.junk);
       if (refreshed.baro)
         market.ingestBaro(refreshed.baro);
+      if (refreshed.worldState)
+        storage.set("worldState.last", refreshed.worldState);
       const world = await worldState.getSnapshot(refreshed.worldState);
-      return {
+      const snapshot = {
         data: refreshed.data,
-        junk: refreshed.junk,
-        baro: refreshed.baro,
+        junk: refreshed.junk || market.getJunkSnapshot(),
+        baro: refreshed.baro || market.getBaroSnapshot(),
         worldState: world,
         sources: { ...repo.sources }
       };
+      if (typeof win.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        win.dispatchEvent(new CustomEvent("solrelay:data-updated", { detail: snapshot }));
+      }
+      return snapshot;
     }
-    const initialSnapshot = await refreshAll({ force: false });
+    const initialSnapshot = {
+      data: initialData,
+      junk,
+      baro,
+      worldState: initialWorld,
+      sources: { ...repo.sources }
+    };
+    const isFile = win?.location?.protocol === "file:";
+    const nowMs = clock();
+    const needsRevalidate = !isFile && (!junk || !baro || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs));
+    if (needsRevalidate) {
+      Promise.resolve().then(() => refreshAll({ force: false }).catch(() => {}));
+    }
     return {
       utils: uiUtils,
       storage,

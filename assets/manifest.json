@@ -460,7 +460,7 @@
   "generatedArtSlots": [
     {
       "id": "hero-cetus-dawn",
-      "path": "assets/generated/hero-cetus-dawn.png",
+      "path": "assets/generated/hero-cetus-dawn.webp",
       "ratio": "16:9",
       "recommendedSize": "1376x768",
       "consumer": [
@@ -476,7 +476,7 @@
     },
     {
       "id": "hero-orokin-relay",
-      "path": "assets/generated/hero-orokin-relay.png",
+      "path": "assets/generated/hero-orokin-relay.webp",
       "ratio": "16:9",
       "recommendedSize": "1376x768",
       "consumer": [
@@ -492,7 +492,7 @@
     },
     {
       "id": "hero-foundry-amber",
-      "path": "assets/generated/hero-foundry-amber.png",
+      "path": "assets/generated/hero-foundry-amber.webp",
       "ratio": "16:9",
       "recommendedSize": "1376x768",
       "consumer": [
@@ -508,7 +508,7 @@
     },
     {
       "id": "hero-solaris-bazaar",
-      "path": "assets/generated/hero-solaris-bazaar.png",
+      "path": "assets/generated/hero-solaris-bazaar.webp",
       "ratio": "16:9",
       "recommendedSize": "1376x768",
       "consumer": [
@@ -525,7 +525,7 @@
     },
     {
       "id": "hero-community-plaza",
-      "path": "assets/generated/hero-community-plaza.png",
+      "path": "assets/generated/hero-community-plaza.webp",
       "ratio": "16:9",
       "recommendedSize": "1376x768",
       "consumer": [
@@ -544,5 +544,20 @@
     "status": "external-owner",
     "catalogPath": "assets/3d/catalog.json",
     "note": "3D 资产由 Role 04 产出于 assets/3d/；本文件不覆盖该目录，AssetResolver 合并读取时以 catalog.json 为准。"
-  }
+  },
+  "localCachedItems": [
+    "ExcaliburPrime.png",
+    "GaussPrime.png",
+    "KhoraPrime.png",
+    "MesaPrime.png",
+    "NovaPrime.png",
+    "OctaviaPrime.png",
+    "Pagemaster.png",
+    "PaxDuviricus.png",
+    "SarynPrime.png",
+    "SevagothPrime.png",
+    "Torid.png",
+    "VoltPrime.png",
+    "WispPrime.png"
+  ]
 }

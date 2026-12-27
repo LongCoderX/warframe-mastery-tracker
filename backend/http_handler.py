@@ -92,6 +92,8 @@ def create_handler_class(
             req_path = urllib.parse.urlparse(self.path or "").path
             if req_path.startswith("/prototypes/"):
                 self.send_header("Content-Security-Policy", PROTOTYPE_CSP)
+            if req_path.startswith("/assets/"):
+                self.send_header("Cache-Control", "public, max-age=86400")
             super().end_headers()
 
         def list_directory(self, path: str) -> None:
@@ -154,12 +156,15 @@ def create_handler_class(
             return values[0] in ("1", "true", "yes")
 
         def _handle_api(self, parsed: urllib.parse.ParseResult, *, head_only: bool) -> None:
+            if parsed.path.startswith("/api/img/"):
+                self._handle_image_proxy(parsed.path[len("/api/img/"):], head_only=head_only)
+                return
             want_force = self._refresh_requested(parsed.query)
             force = want_force and not head_only and allow_force_refresh(parsed.path)
             routes = {
                 "/api/worldstate": lambda: container.worldstate_service.get_data(force=force),
-                "/api/market/junk": lambda: container.junk_service.get_data(force=force),
-                "/api/market/baro": lambda: container.baro_service.get_data(force=force),
+                "/api/market/junk": lambda: container.get_market_fast("junk", force=force),
+                "/api/market/baro": lambda: container.get_market_fast("baro", force=force),
                 "/api/market/health": lambda: {"ok": True, "time": iso(time.time())},
             }
             action = routes.get(parsed.path)
@@ -174,5 +179,22 @@ def create_handler_class(
             except Exception as exc:
                 log(f"API 错误 {parsed.path}: {exc}")
                 self._json_response(502, {"error": "upstream unavailable", "code": "UPSTREAM_ERROR"})
+
+        def _handle_image_proxy(self, img_name: str, *, head_only: bool) -> None:
+            result = container.image_cache_service.get_image(img_name)
+            if result is None:
+                self._json_response(404, {"error": "image not found"}, head_only=head_only)
+                return
+            data, ctype = result
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=2592000, immutable")
+            self.end_headers()
+            if not head_only:
+                try:
+                    self.wfile.write(data)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
 
     return Handler
