@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>日冕秘典 · Heliodex — 暖阳中继站百科方案</title>
+  <meta name="description" content="日冕秘典 Heliodex：Warframe 晨光结构化百科图鉴，涵盖 824 装备精通、48 系列任务、Prime 行情、巴罗比价、四界周期与 3D 器物档案。">
+  <meta name="theme-color" content="#FFFDF7">
+  <link rel="icon" type="image/svg+xml" href="../../assets/icons/solrelay-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header id="topBar" class="wiki-header" role="banner"></header>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+
+  <div class="wiki-shell" id="wikiShell">
+    <aside id="treeSidebar" class="tree-rail" aria-label="百科知识树目录"></aside>
+
+    <main id="workspaceMain" class="workspace-main" tabindex="-1">
+      <div class="loading-state">正在装载日冕秘典档案…</div>
+    </main>
+
+    <aside id="inspectorRail" class="inspector-rail" aria-label="百科详情与快捷工具栏"></aside>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="../../data.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
