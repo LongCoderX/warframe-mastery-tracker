@@ -1,5 +1,9 @@
 import { escapeHtml, safeUrl } from './uiUtils.js';
 
+const DEFAULT_WFCD_PRIMARY = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/';
+const DEFAULT_WFCD_FALLBACK = 'https://cdn.warframestat.us/img/';
+const DEFAULT_WFCD_TERTIARY = 'https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/img/';
+
 function baseWithSlash(basePath) {
   return String(basePath || './').replace(/\/?$/, '/');
 }
@@ -8,117 +12,139 @@ function isRemoteOrData(value) {
   return /^(https?:\/\/|data:image\/)/i.test(String(value || ''));
 }
 
+function isBlockedWfmUrl(url) {
+  return /^https?:\/\/warframe\.market\/static\/assets\//i.test(String(url || ''));
+}
+
 export class AssetResolver {
-  constructor({ basePath = '../../', manifest = {}, models3d = {} } = {}) {
+  constructor({ basePath = '../../', manifest = {}, models3d = [], items = [] } = {}) {
     this.basePath = baseWithSlash(basePath);
     this.manifest = manifest || {};
-    this.models3d = models3d || {};
-    this.manifestIndex = this._index(this.manifest);
-    this.modelIndex = this._index(this.models3d);
-  }
-
-  _index(source) {
-    const index = new Map();
-    const visit = (value, fallbackKey = '') => {
-      if (Array.isArray(value)) {
-        value.forEach((entry, position) => visit(entry, String(position)));
-        return;
-      }
-      if (!value || typeof value !== 'object') return;
-      const directPath = value.path || value.file || value.image || value.src || value.render;
-      const key = value.id || value.slug || value.key || value.name || fallbackKey;
-      if (directPath && key) index.set(String(key), String(directPath));
-      for (const [childKey, child] of Object.entries(value)) {
-        if (typeof child === 'string') {
-          if (childKey !== 'path' && childKey !== 'file' && childKey !== 'image' && childKey !== 'src' && childKey !== 'render') {
-            index.set(childKey, child);
-          }
-        } else {
-          visit(child, childKey);
-        }
-      }
-    };
-    visit(source);
-    return index;
-  }
-
-  _lookup(index, keys) {
-    for (const key of keys) {
-      if (key != null && index.has(String(key))) return index.get(String(key));
+    this.models3dList = Array.isArray(models3d) ? models3d : [];
+    this.models3dById = new Map(this.models3dList.map((m) => [m.id, m]));
+    this.itemImgByName = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it?.img) continue;
+      if (it.name) this.itemImgByName.set(String(it.name).toLowerCase(), it.img);
+      if (it.en) this.itemImgByName.set(String(it.en).toLowerCase(), it.img);
     }
-    return '';
+    const cdn = this.manifest.cdn || {};
+    this.wfcdBases = [
+      cdn.wfcdImgBase || DEFAULT_WFCD_PRIMARY,
+      cdn.wfcdImgFallbackBase || DEFAULT_WFCD_FALLBACK,
+      cdn.jsdelivrImgBase || DEFAULT_WFCD_TERTIARY,
+    ];
   }
 
-  _publicPath(value, folder) {
-    const safe = safeUrl(value);
+  _localPath(relPath) {
+    const safe = safeUrl(relPath);
     if (!safe) return '';
-    if (isRemoteOrData(safe) || /^\.{0,2}\//.test(safe)) return safe;
-    if (safe.startsWith('assets/')) return `${this.basePath}${safe}`;
-    return `${this.basePath}${folder}/${safe.replace(/^\/+/, '')}`;
+    if (isRemoteOrData(safe)) return safe;
+    return `${this.basePath}${safe.replace(/^\.?\//, '')}`;
   }
 
-  resolveItemIcon(item = {}) {
-    const indexed = this._lookup(this.manifestIndex, [
-      item.id, item.img, item.slug, item.en, `items/${item.img}`,
-    ]);
-    const value = item.icon || indexed || item.img || '';
-    return this._publicPath(value, 'assets/items');
+  _wfcdUrl(imgName, baseIndex = 0) {
+    if (!imgName) return '';
+    const clean = String(imgName).replace(/^\/+/, '');
+    const base = this.wfcdBases[baseIndex] || DEFAULT_WFCD_PRIMARY;
+    return `${base}${encodeURIComponent(clean).replace(/%2F/g, '/')}`;
+  }
+
+  resolveItemIcon(item = {}, baseIndex = 0) {
+    if (item?.img) return this._wfcdUrl(item.img, baseIndex);
+    if (item?.icon && !isBlockedWfmUrl(item.icon)) {
+      return isRemoteOrData(item.icon) ? safeUrl(item.icon) : this._localPath(item.icon);
+    }
+    return this.resolveIcon('solrelay-mark');
+  }
+
+  resolveItemFallbackChain(item = {}) {
+    const urls = [];
+    if (item?.img) {
+      for (let i = 0; i < this.wfcdBases.length; i += 1) {
+        urls.push(this._wfcdUrl(item.img, i));
+      }
+    }
+    urls.push(this.resolveIcon('solrelay-mark'));
+    return urls;
   }
 
   resolveMarketIcon(item = {}) {
-    if (isRemoteOrData(item.icon)) return safeUrl(item.icon);
-    const indexed = this._lookup(this.manifestIndex, [
-      item.slug, item.id, item.uniqueName, `market/${item.slug}`,
-    ]);
-    return this._publicPath(item.icon || indexed || '', 'assets/market');
+    // Warframe Market static assets return Cloudflare 403; map to parent WFCD item img first.
+    const candidates = [
+      item.rootZh,
+      item.zh?.replace(/\s+(总图|蓝图|机体|头部神经光元|系统|枪管|枪机|枪托|刀刃|握柄|弦|弓臂|链路|外壳|圆盘|护手).*$/, ''),
+      item.en?.replace(/\s+(Blueprint|Chassis|Neuroptics|Systems|Barrel|Receiver|Stock|Blade|Handle|String|Limb|Link|Carapace|Disc|Guard).*$/i, ''),
+    ];
+    for (const key of candidates) {
+      const hit = key && this.itemImgByName.get(String(key).trim().toLowerCase());
+      if (hit) return this._wfcdUrl(hit, 0);
+    }
+    return this.resolveIcon(item.ducats ? 'ducat-coin' : 'baro-prism');
   }
 
-  resolveGenerated(name, label = 'Warframe') {
-    const indexed = this._lookup(this.manifestIndex, [name, `generated/${name}`]);
-    const value = indexed || name;
-    if (!value) return this.fallbackSvg(label);
-    const fileName = String(value).includes('/') || /\.(png|webp|jpg|jpeg|svg)$/i.test(String(value))
-      ? String(value)
-      : `${value}.png`;
-    return this._publicPath(fileName, 'assets/generated') || this.fallbackSvg(label);
+  resolveIcon(name) {
+    const icons = this.manifest.icons || {};
+    const entry = icons[name];
+    const rel = typeof entry === 'string' ? entry : (entry?.path || `assets/icons/${name}.svg`);
+    return this._localPath(rel);
   }
 
-  resolve3d(id, label = 'Warframe') {
-    const indexed = this._lookup(this.modelIndex, [id, `3d/${id}`]);
-    if (!indexed) return this.fallbackSvg(label);
-    const fileName = String(indexed).includes('/') || /\.(png|webp|jpg|jpeg|svg)$/i.test(String(indexed))
-      ? String(indexed)
-      : `${indexed}.png`;
-    return this._publicPath(fileName, 'assets/3d') || this.fallbackSvg(label);
+  resolveGenerated(name) {
+    const file = /\.(png|webp|jpg|jpeg|svg)$/i.test(String(name)) ? String(name) : `${name}.png`;
+    const rel = file.startsWith('assets/') ? file : `assets/generated/${file}`;
+    return this._localPath(rel);
   }
 
-  fallbackSvg(label = 'Warframe') {
-    const text = escapeHtml(String(label || 'Warframe').slice(0, 18));
+  get3dCatalog() {
+    return this.models3dList.map((m) => ({
+      ...m,
+      previewUrl: this._localPath(m.previewPng),
+      blueprintUrl: this._localPath(m.blueprintSvg),
+      glbUrl: this._localPath(m.glb),
+    }));
+  }
+
+  resolve3d(id, field = 'previewPng') {
+    const model = this.models3dById.get(id);
+    if (model && model[field]) return this._localPath(model[field]);
+    if (field === 'previewPng') return this._localPath(`assets/3d/${id}.png`);
+    if (field === 'blueprintSvg') return this._localPath(`assets/3d/${id}-blueprint.svg`);
+    if (field === 'glb') return this._localPath(`assets/3d/${id}.glb`);
+    return this.fallbackSvg(id);
+  }
+
+  getFeaturedItems() {
+    return Array.isArray(this.manifest.featuredItems) ? this.manifest.featuredItems : [];
+  }
+
+  fallbackSvg(label = 'SolRelay') {
+    const text = escapeHtml(String(label || 'SolRelay').slice(0, 14));
     const svg = [
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">',
-      '<defs><radialGradient id="s"><stop stop-color="#fff4bf"/><stop offset="1" stop-color="#f59e0b"/></radialGradient></defs>',
-      '<rect width="160" height="160" rx="30" fill="#2a1607"/>',
-      '<circle cx="80" cy="58" r="30" fill="url(#s)"/>',
-      '<path d="M80 13v15M80 88v15M35 58h15M110 58h15M48 26l11 11M101 79l11 11M112 26L101 37M59 79L48 90" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>',
-      `<text x="80" y="132" text-anchor="middle" fill="#fff7ed" font-family="sans-serif" font-size="18">${text}</text>`,
+      '<defs><radialGradient id="s"><stop stop-color="#fef3c7"/><stop offset="1" stop-color="#d97706"/></radialGradient></defs>',
+      '<rect width="160" height="160" rx="28" fill="#fdf6eb"/>',
+      '<circle cx="80" cy="64" r="32" fill="url(#s)"/>',
+      '<path d="M80 20v12M80 96v12M36 64h12M112 64h12" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>',
+      `<text x="80" y="136" text-anchor="middle" fill="#78350f" font-family="sans-serif" font-size="16" font-weight="600">${text}</text>`,
       '</svg>',
     ].join('');
     return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
   }
 
-  attachFallback(image, label = 'Warframe') {
-    if (!image?.addEventListener) return image;
-    image.addEventListener('error', () => {
-      image.src = this.fallbackSvg(label);
-    }, { once: true });
-    return image;
-  }
-
-  resolve(kind, key, label) {
-    if (kind === 'item') return this.resolveItemIcon(key || {});
-    if (kind === 'market') return this.resolveMarketIcon(key || {});
-    if (kind === 'generated') return this.resolveGenerated(key, label);
-    if (kind === '3d') return this.resolve3d(key, label);
-    return this.fallbackSvg(label);
+  attachFallback(imgEl, itemOrLabel = 'SolRelay') {
+    if (!imgEl?.addEventListener) return imgEl;
+    const chain = typeof itemOrLabel === 'object' && itemOrLabel?.img
+      ? this.resolveItemFallbackChain(itemOrLabel)
+      : [this.resolveIcon('solrelay-mark'), this.fallbackSvg(String(itemOrLabel || 'SolRelay'))];
+    let step = 1;
+    imgEl.addEventListener('error', () => {
+      if (step < chain.length) {
+        imgEl.src = chain[step++];
+      } else {
+        imgEl.src = this.fallbackSvg(typeof itemOrLabel === 'object' ? itemOrLabel.name : itemOrLabel);
+      }
+    });
+    return imgEl;
   }
 }

@@ -42,10 +42,11 @@ export async function createAppContainer(options = {}) {
     basePath,
     manifest: assetConfig.manifest,
     models3d: assetConfig.models3d,
+    items: initialData.items,
   });
 
-  async function refreshAll() {
-    const refreshed = await repo.refreshAll();
+  async function refreshAll({ force = false } = {}) {
+    const refreshed = await repo.refreshAll({ force });
     mastery.setCatalog(refreshed.data.items, refreshed.data.groups);
     quests.setCatalog(refreshed.data.quests, refreshed.data.questArcs);
     if (refreshed.junk) market.ingestJunk(refreshed.junk);
@@ -60,7 +61,7 @@ export async function createAppContainer(options = {}) {
     };
   }
 
-  await refreshAll();
+  const initialSnapshot = await refreshAll({ force: false });
   return {
     utils: uiUtils,
     storage,
@@ -72,6 +73,7 @@ export async function createAppContainer(options = {}) {
     weekly,
     news,
     assets,
+    initialSnapshot,
     refreshAll,
   };
 }

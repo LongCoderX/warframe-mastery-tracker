@@ -89,11 +89,11 @@ export class DataRepository {
     return this.sources[kind] || 'unavailable';
   }
 
-  async refreshAll() {
+  async refreshAll({ force = false } = {}) {
     const data = this.getStaticData();
     const [junk, baro, worldState, assets] = await Promise.all([
-      this.loadMarketJunk({ refresh: true }),
-      this.loadMarketBaro({ refresh: true }),
+      this.loadMarketJunk({ refresh: force }),
+      this.loadMarketBaro({ refresh: force }),
       this.loadWorldState(),
       this.loadAssetConfigs(),
     ]);

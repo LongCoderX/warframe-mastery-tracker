@@ -72,9 +72,18 @@ export class MasteryService {
         stats.masteryPoints += Number(item.points || 0);
       }
     }
-    stats.mr = Math.floor((stats.masteryPoints + 2500) / 5000);
-    stats.nextMrPoints = 2500 + stats.mr * 5000;
-    stats.nextMrRemaining = Math.max(0, stats.nextMrPoints - stats.masteryPoints);
+    const pts = stats.masteryPoints;
+    if (pts < 2250000) {
+      stats.mr = Math.floor(Math.sqrt(pts / 2500));
+      stats.nextMrPoints = 2500 * (stats.mr + 1) * (stats.mr + 1);
+      stats.mrLabel = `MR ${stats.mr}`;
+    } else {
+      const lr = Math.floor((pts - 2250000) / 147500);
+      stats.mr = 30 + lr;
+      stats.nextMrPoints = 2250000 + (lr + 1) * 147500;
+      stats.mrLabel = lr > 0 ? `LR ${lr}` : 'MR 30';
+    }
+    stats.nextMrRemaining = Math.max(0, stats.nextMrPoints - pts);
     return stats;
   }
 
