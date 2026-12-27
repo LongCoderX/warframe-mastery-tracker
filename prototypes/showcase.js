@@ -81,7 +81,7 @@ async function init() {
   const { repo, worldState, mastery, market, assets, storage, utils } = container;
   const esc = utils.escapeHtml;
 
-  const roster = await repo.fetchJson('../assets/showcase-meta.json', { optional: true });
+  const roster = await repo.loadShowcaseMeta();
 
   let pickedProto = storage.get('showcase.pickedProto', '01-editorial-portal');
   let pickedBrand = storage.get('showcase.pickedBrand', 'solrelay');

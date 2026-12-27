@@ -56,33 +56,78 @@ export class DataRepository {
     return this.getStaticData();
   }
 
+  _embedded(key) {
+    const bag = this.win?.__SOLRELAY_EMBED__;
+    return bag && typeof bag === 'object' ? (bag[key] ?? null) : null;
+  }
+
   async loadMarketJunk({ refresh = false } = {}) {
     const suffix = refresh ? '?refresh=1' : '';
-    return this._firstJson('junk', [
-      [`/api/market/junk${suffix}`, 'api'],
-      [`${this.basePath}market/junk.json`, 'static'],
-    ]);
+    const isFile = this.win?.location?.protocol === 'file:';
+    if (!isFile) {
+      const data = await this._firstJson('junk', [
+        [`/api/market/junk${suffix}`, 'api'],
+        [`${this.basePath}market/junk.json`, 'static'],
+      ]);
+      if (data) return data;
+    }
+    const embedded = this._embedded('junk');
+    if (embedded) {
+      this.sources.junk = 'embedded';
+      return embedded;
+    }
+    return null;
   }
 
   async loadMarketBaro({ refresh = false } = {}) {
     const suffix = refresh ? '?refresh=1' : '';
-    return this._firstJson('baro', [
-      [`/api/market/baro${suffix}`, 'api'],
-      [`${this.basePath}market/baro.json`, 'static'],
-    ]);
+    const isFile = this.win?.location?.protocol === 'file:';
+    if (!isFile) {
+      const data = await this._firstJson('baro', [
+        [`/api/market/baro${suffix}`, 'api'],
+        [`${this.basePath}market/baro.json`, 'static'],
+      ]);
+      if (data) return data;
+    }
+    const embedded = this._embedded('baro');
+    if (embedded) {
+      this.sources.baro = 'embedded';
+      return embedded;
+    }
+    return null;
   }
 
   async loadWorldState() {
+    if (this.win?.location?.protocol === 'file:') {
+      this.sources.worldstate = 'offline';
+      return null;
+    }
     const data = await this._firstJson('worldstate', [['/api/worldstate', 'api']]);
     return data;
   }
 
   async loadAssetConfigs() {
-    const [manifest, models3d] = await Promise.all([
-      this.fetchJson(`${this.basePath}assets/manifest.json`, { optional: true }),
-      this.fetchJson(`${this.basePath}assets/3d/catalog.json`, { optional: true }),
-    ]);
-    return { manifest: manifest || {}, models3d: models3d || {} };
+    const isFile = this.win?.location?.protocol === 'file:';
+    let manifest = null;
+    let models3d = null;
+    if (!isFile) {
+      [manifest, models3d] = await Promise.all([
+        this.fetchJson(`${this.basePath}assets/manifest.json`, { optional: true }),
+        this.fetchJson(`${this.basePath}assets/3d/catalog.json`, { optional: true }),
+      ]);
+    }
+    manifest = manifest || this._embedded('manifest') || {};
+    models3d = models3d || this._embedded('models3d') || [];
+    return { manifest, models3d };
+  }
+
+  async loadShowcaseMeta() {
+    const isFile = this.win?.location?.protocol === 'file:';
+    if (!isFile) {
+      const remote = await this.fetchJson(`${this.basePath}assets/showcase-meta.json`, { optional: true });
+      if (remote) return remote;
+    }
+    return this._embedded('showcaseMeta') || null;
   }
 
   sourceOf(kind) {
