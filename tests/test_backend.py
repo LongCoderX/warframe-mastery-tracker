@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import datetime as dt
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+from backend.cache import DiskCacheStore
+from backend.config import AppConfig
+from backend.http_handler import is_forbidden_path
+from backend.market_service import JunkMarketService
+from backend.worldstate_service import WorldStateService
+
+
+class FakeClock:
+    def __init__(self, now: float = 1_000.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class DiskCacheStoreTests(unittest.TestCase):
+    def test_fresh_read_and_atomic_write(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            clock = FakeClock()
+            cache = DiskCacheStore(directory, clock=clock)
+            timestamp = cache.store("market/key", {"value": 7})
+            self.assertEqual(timestamp, 1000.0)
+            self.assertEqual(cache.load("market/key")["data"], {"value": 7})
+            self.assertEqual(list(Path(directory).glob("*.part")), [])
+
+            loader = Mock(return_value={"value": 8})
+            data, _, stale = cache.get_or_fetch("market/key", 300, loader)
+            self.assertEqual(data, {"value": 7})
+            self.assertFalse(stale)
+            loader.assert_not_called()
+
+    def test_expired_cache_falls_back_when_upstream_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            clock = FakeClock()
+            cache = DiskCacheStore(directory, clock=clock)
+            cache.store("market/key", {"value": 7})
+            clock.now += 301
+            data, timestamp, stale = cache.get_or_fetch(
+                "market/key",
+                300,
+                Mock(side_effect=OSError("offline")),
+            )
+            self.assertEqual(data, {"value": 7})
+            self.assertEqual(timestamp, 1000.0)
+            self.assertTrue(stale)
+
+
+class JunkMarketServiceTests(unittest.TestCase):
+    def test_preserves_legacy_response_contract(self) -> None:
+        config = AppConfig.from_root()
+        catalog = []
+        rows = []
+        tier_prices = [
+            ("gold", "金垃圾", 100, list(range(8, 18))),
+            ("gold-", "假金", 65, [10, 11]),
+            ("silver", "银垃圾", 45, [4, 5]),
+            ("silver-", "假银", 25, [3]),
+            ("bronze", "铜垃圾", 15, [1]),
+        ]
+        for tier, _name, ducats, prices in tier_prices:
+            for index, price in enumerate(prices):
+                identifier = f"{tier}-{index}"
+                catalog.append({
+                    "id": identifier,
+                    "slug": identifier,
+                    "en": identifier,
+                    "zh": f"物品{index}",
+                    "gameRef": f"/Lotus/{identifier}",
+                    "ducats": ducats,
+                    "tier": tier,
+                    "rootZh": "根",
+                })
+                rows.append({
+                    "item": identifier,
+                    "datetime": "2026-12-27T00:00:00Z",
+                    "wa_price": price,
+                    "median": price + 0.5,
+                    "volume": 2,
+                })
+        catalog_repo = Mock()
+        catalog_repo.load_catalog.return_value = catalog
+        cache = Mock()
+        cache.get_or_fetch.side_effect = lambda key, ttl, loader, force=False: (loader(), 1234.0, False)
+        wfm_client = Mock()
+        wfm_client.get_json.return_value = {"payload": {"previous_hour": rows}}
+        service = JunkMarketService(catalog_repo, cache, wfm_client, config)
+
+        result = service.get_data()
+
+        self.assertEqual(
+            set(result),
+            {"fetchedAt", "statsAt", "stale", "suggestedRate", "tiers", "items"},
+        )
+        self.assertEqual(result["statsAt"], "2026-12-27T00:00:00Z")
+        self.assertEqual(result["suggestedRate"], 10.0)
+        gold = result["tiers"][0]
+        self.assertEqual(gold["refPrice"], 10.0)
+        self.assertEqual(gold["lowPrice"], 8.0)
+        self.assertEqual(gold["priced"], 10)
+        self.assertEqual(result["items"][0]["wa"], 8.0)
+        self.assertEqual(result["items"][0]["median"], 8.5)
+
+
+class WorldStateServiceTests(unittest.TestCase):
+    def _service(self, now: float) -> WorldStateService:
+        config = AppConfig.from_root()
+        cache = Mock()
+        cache.get_or_fetch.side_effect = OSError("offline")
+        return WorldStateService(
+            Mock(),
+            cache,
+            Mock(),
+            Mock(),
+            config,
+            clock=lambda: now,
+        )
+
+    def test_offline_cycles_are_deterministic(self) -> None:
+        now = dt.datetime(2026, 12, 27, 9, 7, 17, tzinfo=dt.timezone.utc).timestamp()
+        result = self._service(now).get_data()
+
+        self.assertTrue(result["offline"])
+        self.assertEqual(result["source"], "offline")
+        self.assertEqual(result["cycles"]["cetus"]["state"], "night")
+        self.assertEqual(result["cycles"]["cetus"]["expiresAt"], "2026-12-27T09:30:38Z")
+        self.assertEqual(result["cycles"]["cambion"]["state"], "vome")
+        self.assertEqual(result["cycles"]["vallis"]["state"], "warm")
+        self.assertEqual(result["cycles"]["vallis"]["expiresAt"], "2026-12-27T09:13:48Z")
+        self.assertEqual(result["cycles"]["duviri"]["state"], "joy")
+        self.assertEqual(result["cycles"]["duviri"]["expiresAt"], "2026-12-27T10:00:00Z")
+        self.assertEqual(result["fissures"]["count"], 0)
+        self.assertIsNone(result["sortie"])
+        self.assertIsNone(result["voidTrader"])
+        self.assertTrue(result["notices"])
+
+    def test_remote_summary_is_merged_with_cycle_formulas(self) -> None:
+        now = dt.datetime(2026, 12, 27, 9, 7, 17, tzinfo=dt.timezone.utc).timestamp()
+        now_ms = int(now * 1000)
+        remote = {
+            "Sorties": [{
+                "Activation": {"$date": {"$numberLong": str(now_ms - 1000)}},
+                "Expiry": {"$date": {"$numberLong": str(now_ms + 1000)}},
+                "Boss": "SORTIE_BOSS_KRIL",
+                "Variants": [{"missionType": "MT_DEFENSE", "modifierType": "HAZARD", "node": "SolNode1"}],
+            }],
+            "LiteSorties": [],
+            "ActiveMissions": [{
+                "Activation": {"$date": {"$numberLong": str(now_ms - 1000)}},
+                "Expiry": {"$date": {"$numberLong": str(now_ms + 1000)}},
+                "MissionType": "MT_SURVIVAL",
+                "Node": "SolNode2",
+            }],
+            "VoidTraders": [],
+        }
+        config = AppConfig.from_root()
+        cache = Mock()
+        cache.get_or_fetch.return_value = (remote, now, False)
+        service = WorldStateService(Mock(), cache, Mock(), Mock(), config, clock=lambda: now)
+
+        result = service.get_data()
+
+        self.assertFalse(result["offline"])
+        self.assertEqual(result["sortie"]["missions"][0]["mission"], "防御")
+        self.assertEqual(result["fissures"]["count"], 1)
+        self.assertEqual(result["cycles"]["cetus"]["state"], "night")
+
+
+class HttpHandlerSecurityTests(unittest.TestCase):
+    def test_hidden_sensitive_paths_are_blocked(self) -> None:
+        blocked = [
+            "/.git/config",
+            "/%2egit/HEAD",
+            "/.cache/wfm_items_v2.json",
+            "/assets/../.git/config",
+            "/.env",
+        ]
+        allowed = ["/", "/index.html", "/data.js", "/market/junk.json", "/assets/generated/sun.png"]
+        for path in blocked:
+            self.assertTrue(is_forbidden_path(path), path)
+        for path in allowed:
+            self.assertFalse(is_forbidden_path(path), path)
+
+
+if __name__ == "__main__":
+    unittest.main()

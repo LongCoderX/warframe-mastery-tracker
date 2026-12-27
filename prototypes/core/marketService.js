@@ -1,0 +1,104 @@
+const JUNK_KEY = 'market.junk';
+const BARO_KEY = 'market.baro';
+
+function finiteNumber(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function sortValue(row, key) {
+  if (key === 'name') return String(row.zh || row.en || '').toLowerCase();
+  if (key === 'tier') return String(row.tier || '');
+  return finiteNumber(row[key]);
+}
+
+export class MarketService {
+  constructor({ storage } = {}) {
+    this.storage = storage;
+  }
+
+  ingestJunk(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.items)) return false;
+    return this.storage?.set?.(JUNK_KEY, snapshot) ?? false;
+  }
+
+  getJunkSnapshot() {
+    return this.storage?.get?.(JUNK_KEY, null) || null;
+  }
+
+  ingestBaro(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.inventory)) return false;
+    return this.storage?.set?.(BARO_KEY, snapshot) ?? false;
+  }
+
+  getBaroSnapshot() {
+    return this.storage?.get?.(BARO_KEY, null) || null;
+  }
+
+  filterJunk(snapshot, { tier = 'all', search = '', sort = 'dpp', order = 'desc' } = {}) {
+    if (!snapshot || !Array.isArray(snapshot.items)) {
+      return { ...(snapshot || {}), items: [], visibleCount: 0 };
+    }
+    const needle = String(search || '').trim().toLowerCase();
+    const rows = snapshot.items.filter((item) => {
+      if (tier !== 'all' && item.tier !== tier) return false;
+      if (!needle) return true;
+      return [item.zh, item.en, item.rootZh, item.slug]
+        .some((field) => String(field || '').toLowerCase().includes(needle));
+    });
+    const direction = order === 'asc' ? 1 : -1;
+    rows.sort((left, right) => {
+      const a = sortValue(left, sort);
+      const b = sortValue(right, sort);
+      if (typeof a === 'string' || typeof b === 'string') {
+        return String(a ?? '').localeCompare(String(b ?? ''), 'zh-CN') * direction;
+      }
+      if (a == null && b == null) return 0;
+      if (a == null) return 1;
+      if (b == null) return -1;
+      return (a - b) * direction;
+    });
+    return { ...snapshot, items: rows, visibleCount: rows.length };
+  }
+
+  suggestedRate(snapshot = this.getJunkSnapshot()) {
+    const direct = finiteNumber(snapshot?.suggestedRate);
+    if (direct && direct > 0) return direct;
+    const gold = snapshot?.tiers?.find?.((tier) => tier.key === 'gold');
+    const reference = finiteNumber(gold?.refPrice);
+    return reference && reference > 0 ? Math.round((100 / reference) * 100) / 100 : null;
+  }
+
+  compareBaro(baro, { rate = null, junkSnapshot = null, auto = false } = {}) {
+    const resolvedRate = finiteNumber(rate) > 0
+      ? finiteNumber(rate)
+      : auto ? this.suggestedRate(junkSnapshot || this.getJunkSnapshot()) : null;
+    const rows = (baro?.inventory || []).map((item) => {
+      const ducats = finiteNumber(item.ducats);
+      const platCost = finiteNumber(item.market?.lowestSell);
+      const criticalRate = ducats > 0 && platCost > 0 ? ducats / platCost : null;
+      const coinCost = ducats != null && resolvedRate ? ducats / resolvedRate : null;
+      let conclusion = 'unknown';
+      if (coinCost != null && platCost != null && criticalRate != null) {
+        if (Math.abs(resolvedRate - criticalRate) <= 0.01) conclusion = 'even';
+        else conclusion = resolvedRate > criticalRate ? 'coin' : 'plat';
+      }
+      const savings = coinCost != null && platCost != null ? platCost - coinCost : null;
+      return {
+        ...item,
+        coinCost: coinCost == null ? null : Math.round(coinCost * 100) / 100,
+        platCost,
+        criticalRate: criticalRate == null ? null : Math.round(criticalRate * 100) / 100,
+        savings: savings == null ? null : Math.round(savings * 100) / 100,
+        conclusion,
+        conclusionLabel: {
+          coin: '币买更省', plat: '白金更省', even: '两者相当', unknown: '无法比较',
+        }[conclusion],
+      };
+    });
+    const summary = { coin: 0, plat: 0, even: 0, unknown: 0 };
+    rows.forEach((row) => { summary[row.conclusion] += 1; });
+    return { rate: resolvedRate, auto, rows, summary };
+  }
+}
