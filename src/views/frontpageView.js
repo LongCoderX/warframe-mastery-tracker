@@ -13,8 +13,6 @@ export function createFrontpageView({
   rootEl, worldState, mastery, market, quests, weekly, news, assets, utils, onNavigate, onOpenItem, onOpenArticle,
 }) {
   const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
-  let active3dId = '';
-  let curioMode = 'preview';
   let newsArchiveOpen = false;
   let newsTagFilter = 'all';
   let latestOfficialNews = [];
@@ -24,27 +22,6 @@ export function createFrontpageView({
     const key = String(name || '').toLowerCase();
     return mastery.items.find((it) => String(it.name || '').toLowerCase() === key || String(it.en || '').toLowerCase() === key);
   };
-
-  function renderCurioBox() {
-    const catalog = assets.get3dCatalog();
-    if (!catalog.length) return '<p class="curio-desc">暂无 3D 器物目录。</p>';
-    const cur = catalog.find((m) => m.id === active3dId) || catalog[0];
-    active3dId = cur.id;
-    const isBp = curioMode === 'blueprint';
-    return `
-      <div class="curio-tabs">${catalog.map((m) => `<button type="button" class="curio-tab${m.id === cur.id ? ' is-active' : ''}" data-curio-id="${escapeHtml(m.id)}">${escapeHtml(m.nameZh.slice(0, 4))}</button>`).join('')}</div>
-      <div class="curio-stage"><img src="${escapeHtml(isBp ? cur.blueprintUrl : cur.previewUrl)}" alt="${escapeHtml(cur.nameZh)}" loading="lazy"></div>
-      <div class="curio-mode-bar">
-        <strong>${escapeHtml(cur.nameZh)}</strong>
-        <button type="button" class="btn btn-sm btn-amber" data-curio-toggle>${isBp ? '切换 3D 实景' : '查看工程蓝图'}</button>
-      </div>
-      <p class="curio-desc">${escapeHtml(cur.desc)}</p>
-      <div class="quest-rewards" style="margin-top:8px;">
-        <span class="tag-pill">${escapeHtml(cur.category)}</span>
-        <span class="tag-pill">${formatNumber(cur.stats?.triangles || 0)} 三角面</span>
-        <span class="tag-pill tag-pill--olive">${formatNumber(cur.stats?.parts || 0)} 构件</span>
-      </div>`;
-  }
 
   function renderWeeklyMini() {
     const snap = weekly.getSnapshot();
@@ -262,10 +239,6 @@ export function createFrontpageView({
             <div class="cycle-list">${cyclesHtml}</div>
           </section>
           <section class="paper-card side-panel" id="frontpage-weekly-box">${renderWeeklyMini()}</section>
-          <section class="paper-card side-panel">
-            <div class="side-panel__head"><h3>3D 典藏器物速览</h3><span class="tag-pill">Orokin CAD</span></div>
-            <div id="frontpage-curio-box">${renderCurioBox()}</div>
-          </section>
         </aside>
       </div>`;
 
@@ -283,9 +256,6 @@ export function createFrontpageView({
       if (o?.dataset.openItem) { onOpenItem?.(o.dataset.openItem); return; }
       const n = e.target.closest('[data-open-news]');
       if (n?.dataset.openNews) { onOpenArticle?.(n.dataset.openNews); return; }
-      const tab = e.target.closest('[data-curio-id]');
-      if (tab) { active3dId = tab.dataset.curioId; const b = rootEl.querySelector('#frontpage-curio-box'); if (b) b.innerHTML = renderCurioBox(); return; }
-      if (e.target.closest('[data-curio-toggle]')) { curioMode = curioMode === 'preview' ? 'blueprint' : 'preview'; const b = rootEl.querySelector('#frontpage-curio-box'); if (b) b.innerHTML = renderCurioBox(); return; }
       if (e.target.closest('[data-toggle-news-archive]')) {
         newsArchiveOpen = !newsArchiveOpen;
         const box = rootEl.querySelector('#frontpage-news-archive');

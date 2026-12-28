@@ -27,14 +27,12 @@ function isLocalHttpServer(win) {
 }
 
 export class AssetResolver {
-  constructor({ basePath = '../../', manifest = {}, models3d = [], items = [], win = null } = {}) {
+  constructor({ basePath = '../../', manifest = {}, items = [], win = null } = {}) {
     this.basePath = baseWithSlash(basePath);
     this.manifest = manifest || {};
     this.win = win || globalThis.window || null;
     this.useLocalImgProxy = isLocalHttpServer(this.win);
     this.localItems = new Set(Array.isArray(this.manifest.localCachedItems) ? this.manifest.localCachedItems : []);
-    this.models3dList = Array.isArray(models3d) ? models3d : [];
-    this.models3dById = new Map(this.models3dList.map((m) => [m.id, m]));
     this.itemImgByName = new Map();
     for (const it of Array.isArray(items) ? items : []) {
       if (!it?.img) continue;
@@ -125,24 +123,6 @@ export class AssetResolver {
     const file = /\.(webp|png|jpg|jpeg|svg)$/i.test(raw) ? raw : `${raw}.webp`;
     const rel = file.startsWith('assets/') ? file : `assets/generated/${file}`;
     return this._localPath(rel);
-  }
-
-  get3dCatalog() {
-    return this.models3dList.map((m) => ({
-      ...m,
-      previewUrl: this._localPath(m.previewPng),
-      blueprintUrl: this._localPath(m.blueprintSvg),
-      glbUrl: this._localPath(m.glb),
-    }));
-  }
-
-  resolve3d(id, field = 'previewPng') {
-    const model = this.models3dById.get(id);
-    if (model && model[field]) return this._localPath(model[field]);
-    if (field === 'previewPng') return this._localPath(`assets/3d/${id}.png`);
-    if (field === 'blueprintSvg') return this._localPath(`assets/3d/${id}-blueprint.svg`);
-    if (field === 'glb') return this._localPath(`assets/3d/${id}.glb`);
-    return this.fallbackSvg(id);
   }
 
   getFeaturedItems() {

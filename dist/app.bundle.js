@@ -373,16 +373,11 @@
     async loadAssetConfigs() {
       const isFile = this.win?.location?.protocol === "file:";
       let manifest = null;
-      let models3d = null;
       if (!isFile) {
-        [manifest, models3d] = await Promise.all([
-          this.fetchJson(`${this.basePath}assets/manifest.json`, { optional: true }),
-          this.fetchJson(`${this.basePath}assets/3d/catalog.json`, { optional: true })
-        ]);
+        manifest = await this.fetchJson(`${this.basePath}assets/manifest.json`, { optional: true });
       }
       manifest = manifest || this._embedded("manifest") || {};
-      models3d = models3d || this._embedded("models3d") || [];
-      return { manifest, models3d };
+      return { manifest };
     }
     async loadShowcaseMeta() {
       const isFile = this.win?.location?.protocol === "file:";
@@ -1245,14 +1240,12 @@
   }
 
   class AssetResolver {
-    constructor({ basePath = "../../", manifest = {}, models3d = [], items = [], win = null } = {}) {
+    constructor({ basePath = "../../", manifest = {}, items = [], win = null } = {}) {
       this.basePath = baseWithSlash(basePath);
       this.manifest = manifest || {};
       this.win = win || globalThis.window || null;
       this.useLocalImgProxy = isLocalHttpServer(this.win);
       this.localItems = new Set(Array.isArray(this.manifest.localCachedItems) ? this.manifest.localCachedItems : []);
-      this.models3dList = Array.isArray(models3d) ? models3d : [];
-      this.models3dById = new Map(this.models3dList.map((m) => [m.id, m]));
       this.itemImgByName = new Map;
       for (const it of Array.isArray(items) ? items : []) {
         if (!it?.img)
@@ -1344,26 +1337,6 @@
       const file = /\.(webp|png|jpg|jpeg|svg)$/i.test(raw) ? raw : `${raw}.webp`;
       const rel = file.startsWith("assets/") ? file : `assets/generated/${file}`;
       return this._localPath(rel);
-    }
-    get3dCatalog() {
-      return this.models3dList.map((m) => ({
-        ...m,
-        previewUrl: this._localPath(m.previewPng),
-        blueprintUrl: this._localPath(m.blueprintSvg),
-        glbUrl: this._localPath(m.glb)
-      }));
-    }
-    resolve3d(id, field = "previewPng") {
-      const model = this.models3dById.get(id);
-      if (model && model[field])
-        return this._localPath(model[field]);
-      if (field === "previewPng")
-        return this._localPath(`assets/3d/${id}.png`);
-      if (field === "blueprintSvg")
-        return this._localPath(`assets/3d/${id}-blueprint.svg`);
-      if (field === "glb")
-        return this._localPath(`assets/3d/${id}.glb`);
-      return this.fallbackSvg(id);
     }
     getFeaturedItems() {
       return (Array.isArray(this.manifest.featuredItems) ? this.manifest.featuredItems : []).map((it) => ({
@@ -1640,7 +1613,7 @@
     const repo = new DataRepository({ win, fetcher, basePath });
     const initialData = await repo.initialize();
     const embedded = win?.__SOLRELAY_EMBED__ && typeof win.__SOLRELAY_EMBED__ === "object" ? win.__SOLRELAY_EMBED__ : null;
-    const assetConfig = embedded?.manifest && embedded?.models3d ? { manifest: embedded.manifest, models3d: embedded.models3d } : await repo.loadAssetConfigs();
+    const assetConfig = embedded?.manifest ? { manifest: embedded.manifest } : await repo.loadAssetConfigs();
     const worldState = new WorldStateService({ clock, dataRepo: repo });
     const mastery = new MasteryService({
       storage,
@@ -1659,7 +1632,6 @@
     const assets = new AssetResolver({
       basePath,
       manifest: assetConfig.manifest,
-      models3d: assetConfig.models3d,
       items: initialData.items,
       win
     });
@@ -2260,8 +2232,6 @@
     onOpenArticle
   }) {
     const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
-    let active3dId = "";
-    let curioMode = "preview";
     let newsArchiveOpen = false;
     let newsTagFilter = "all";
     let latestOfficialNews = [];
@@ -2270,27 +2240,6 @@
       const key = String(name || "").toLowerCase();
       return mastery.items.find((it) => String(it.name || "").toLowerCase() === key || String(it.en || "").toLowerCase() === key);
     };
-    function renderCurioBox() {
-      const catalog = assets.get3dCatalog();
-      if (!catalog.length)
-        return '<p class="curio-desc">暂无 3D 器物目录。</p>';
-      const cur = catalog.find((m) => m.id === active3dId) || catalog[0];
-      active3dId = cur.id;
-      const isBp = curioMode === "blueprint";
-      return `
-      <div class="curio-tabs">${catalog.map((m) => `<button type="button" class="curio-tab${m.id === cur.id ? " is-active" : ""}" data-curio-id="${escapeHtml(m.id)}">${escapeHtml(m.nameZh.slice(0, 4))}</button>`).join("")}</div>
-      <div class="curio-stage"><img src="${escapeHtml(isBp ? cur.blueprintUrl : cur.previewUrl)}" alt="${escapeHtml(cur.nameZh)}" loading="lazy"></div>
-      <div class="curio-mode-bar">
-        <strong>${escapeHtml(cur.nameZh)}</strong>
-        <button type="button" class="btn btn-sm btn-amber" data-curio-toggle>${isBp ? "切换 3D 实景" : "查看工程蓝图"}</button>
-      </div>
-      <p class="curio-desc">${escapeHtml(cur.desc)}</p>
-      <div class="quest-rewards" style="margin-top:8px;">
-        <span class="tag-pill">${escapeHtml(cur.category)}</span>
-        <span class="tag-pill">${formatNumber(cur.stats?.triangles || 0)} 三角面</span>
-        <span class="tag-pill tag-pill--olive">${formatNumber(cur.stats?.parts || 0)} 构件</span>
-      </div>`;
-    }
     function renderWeeklyMini() {
       const snap = weekly.getSnapshot();
       const rows = snap.tasks.map((t) => `
@@ -2488,10 +2437,6 @@
             <div class="cycle-list">${cyclesHtml}</div>
           </section>
           <section class="paper-card side-panel" id="frontpage-weekly-box">${renderWeeklyMini()}</section>
-          <section class="paper-card side-panel">
-            <div class="side-panel__head"><h3>3D 典藏器物速览</h3><span class="tag-pill">Orokin CAD</span></div>
-            <div id="frontpage-curio-box">${renderCurioBox()}</div>
-          </section>
         </aside>
       </div>`;
       rootEl.querySelectorAll("img[data-fb-img]").forEach((img) => {
@@ -2516,21 +2461,6 @@
         const n = e.target.closest("[data-open-news]");
         if (n?.dataset.openNews) {
           onOpenArticle?.(n.dataset.openNews);
-          return;
-        }
-        const tab = e.target.closest("[data-curio-id]");
-        if (tab) {
-          active3dId = tab.dataset.curioId;
-          const b = rootEl.querySelector("#frontpage-curio-box");
-          if (b)
-            b.innerHTML = renderCurioBox();
-          return;
-        }
-        if (e.target.closest("[data-curio-toggle]")) {
-          curioMode = curioMode === "preview" ? "blueprint" : "preview";
-          const b = rootEl.querySelector("#frontpage-curio-box");
-          if (b)
-            b.innerHTML = renderCurioBox();
           return;
         }
         if (e.target.closest("[data-toggle-news-archive]")) {
@@ -3031,9 +2961,9 @@
   var QUEST_STATUSES = [["all", "全部"], ["ready", "可进行"], ["done", "已完成"], ["blocked", "未解锁"]];
   var TIP_CATS = ["all", "MOD 基石", "阿耶精华", "遗物", "交易"];
   function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, assets, utils, onOpenItem }) {
-    const { escapeHtml, safeUrl, formatNumber, debounce } = utils;
+    const { escapeHtml, safeUrl, debounce } = utils;
     const qState = { arc: "all", status: "all", search: "" };
-    const wState = { tipCat: "all", curioModes: {} };
+    const wState = { tipCat: "all" };
     let bound = false;
     const findItem = (enName) => {
       const key = String(enName || "").toLowerCase();
@@ -3179,23 +3109,10 @@
         </article>`;
       }).join("");
       const tipsHtml = news.getQuickTips(wState.tipCat).map((t) => `<article class="paper-card tip-card"><span class="tag-pill tag-pill--terracotta">${escapeHtml(t.category)}</span><h4>${escapeHtml(t.title)}</h4><p>${escapeHtml(t.detail)}</p></article>`).join("");
-      const wallHtml = assets.get3dCatalog().map((m) => {
-        const isBp = (wState.curioModes[m.id] || "preview") === "blueprint";
-        return `
-        <article class="paper-card curio-wall-card">
-          <div class="curio-stage" style="margin-bottom:0;"><img src="${escapeHtml(isBp ? m.blueprintUrl : m.previewUrl)}" alt="${escapeHtml(m.nameZh)}" loading="lazy"></div>
-          <div class="curio-mode-bar" style="margin-bottom:0;">
-            <div><strong>${escapeHtml(m.nameZh)}</strong><div style="font-size:11px;color:var(--ink-muted);">${escapeHtml(m.nameEn)}</div></div>
-            <button type="button" class="btn btn-sm btn-amber" data-wall-toggle="${escapeHtml(m.id)}">${isBp ? "实景渲染" : "工程蓝图"}</button>
-          </div>
-          <p class="curio-desc">${escapeHtml(m.desc)}</p>
-          <div class="quest-rewards"><span class="tag-pill">${formatNumber(m.stats?.triangles || 0)} 面</span><span class="tag-pill">${formatNumber(m.stats?.parts || 0)} 构件</span><span class="tag-pill tag-pill--olive">${m.stats?.watertight ? "水密网格" : "展品"}</span></div>
-        </article>`;
-      }).join("");
       rootEl.innerHTML = `
       <section data-view="weekly">
         <div class="section-rule">
-          <div><span class="section-kicker">WEEKLY RITUALS, BUILDS &amp; OROKIN ARCHIVE</span><h2>周常打卡、热门配卡与 3D 器物典藏墙</h2></div>
+          <div><span class="section-kicker">WEEKLY RITUALS &amp; POPULAR BUILDS</span><h2>周常打卡、热门配卡与实用贴士</h2></div>
           <span class="tag-pill tag-pill--amber">周期 ${escapeHtml(snap.weekKey)} · 每周一 UTC 0:00 重置</span>
         </div>
         <div class="weekly-layout">
@@ -3214,8 +3131,6 @@
           <div class="pill-group">${TIP_CATS.map((c) => `<button type="button" class="filter-pill${wState.tipCat === c ? " is-active" : ""}" data-tip-cat="${escapeHtml(c)}">${c === "all" ? "全部贴士" : escapeHtml(c)}</button>`).join("")}</div>
         </div>
         <div class="tips-grid">${tipsHtml}</div>
-        <div class="section-rule"><h3>奥罗金 3D 典藏器物展示墙</h3><span style="font-size:12px;color:var(--ink-muted);">支持每件器物在暖阳 3D 渲染与工程蓝图之间自由切换</span></div>
-        <div class="curio-wall">${wallHtml}</div>
       </section>`;
       rootEl.querySelectorAll("img[data-wk-img]").forEach((img) => assets.attachFallback(img, { name: img.dataset.wkFb, img: img.dataset.wkImg }));
       bindEvents();
@@ -3270,13 +3185,6 @@
         const tip = e.target.closest("[data-tip-cat]");
         if (tip) {
           wState.tipCat = tip.dataset.tipCat;
-          renderWeekly();
-          return;
-        }
-        const wall = e.target.closest("[data-wall-toggle]");
-        if (wall) {
-          const id = wall.dataset.wallToggle;
-          wState.curioModes[id] = wState.curioModes[id] === "blueprint" ? "preview" : "blueprint";
           renderWeekly();
         }
       });

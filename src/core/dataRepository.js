@@ -144,16 +144,11 @@ export class DataRepository {
   async loadAssetConfigs() {
     const isFile = this.win?.location?.protocol === 'file:';
     let manifest = null;
-    let models3d = null;
     if (!isFile) {
-      [manifest, models3d] = await Promise.all([
-        this.fetchJson(`${this.basePath}assets/manifest.json`, { optional: true }),
-        this.fetchJson(`${this.basePath}assets/3d/catalog.json`, { optional: true }),
-      ]);
+      manifest = await this.fetchJson(`${this.basePath}assets/manifest.json`, { optional: true });
     }
     manifest = manifest || this._embedded('manifest') || {};
-    models3d = models3d || this._embedded('models3d') || [];
-    return { manifest, models3d };
+    return { manifest };
   }
 
   async loadShowcaseMeta() {

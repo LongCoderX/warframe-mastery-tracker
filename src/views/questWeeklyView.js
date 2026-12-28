@@ -2,9 +2,9 @@ const QUEST_STATUSES = [['all', '全部'], ['ready', '可进行'], ['done', '已
 const TIP_CATS = ['all', 'MOD 基石', '阿耶精华', '遗物', '交易'];
 
 export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, assets, utils, onOpenItem }) {
-  const { escapeHtml, safeUrl, formatNumber, debounce } = utils;
+  const { escapeHtml, safeUrl, debounce } = utils;
   const qState = { arc: 'all', status: 'all', search: '' };
-  const wState = { tipCat: 'all', curioModes: {} };
+  const wState = { tipCat: 'all' };
   let bound = false;
 
   const findItem = (enName) => {
@@ -160,24 +160,11 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, a
     const tipsHtml = news.getQuickTips(wState.tipCat).map((t) => (
       `<article class="paper-card tip-card"><span class="tag-pill tag-pill--terracotta">${escapeHtml(t.category)}</span><h4>${escapeHtml(t.title)}</h4><p>${escapeHtml(t.detail)}</p></article>`
     )).join('');
-    const wallHtml = assets.get3dCatalog().map((m) => {
-      const isBp = (wState.curioModes[m.id] || 'preview') === 'blueprint';
-      return `
-        <article class="paper-card curio-wall-card">
-          <div class="curio-stage" style="margin-bottom:0;"><img src="${escapeHtml(isBp ? m.blueprintUrl : m.previewUrl)}" alt="${escapeHtml(m.nameZh)}" loading="lazy"></div>
-          <div class="curio-mode-bar" style="margin-bottom:0;">
-            <div><strong>${escapeHtml(m.nameZh)}</strong><div style="font-size:11px;color:var(--ink-muted);">${escapeHtml(m.nameEn)}</div></div>
-            <button type="button" class="btn btn-sm btn-amber" data-wall-toggle="${escapeHtml(m.id)}">${isBp ? '实景渲染' : '工程蓝图'}</button>
-          </div>
-          <p class="curio-desc">${escapeHtml(m.desc)}</p>
-          <div class="quest-rewards"><span class="tag-pill">${formatNumber(m.stats?.triangles || 0)} 面</span><span class="tag-pill">${formatNumber(m.stats?.parts || 0)} 构件</span><span class="tag-pill tag-pill--olive">${m.stats?.watertight ? '水密网格' : '展品'}</span></div>
-        </article>`;
-    }).join('');
 
     rootEl.innerHTML = `
       <section data-view="weekly">
         <div class="section-rule">
-          <div><span class="section-kicker">WEEKLY RITUALS, BUILDS &amp; OROKIN ARCHIVE</span><h2>周常打卡、热门配卡与 3D 器物典藏墙</h2></div>
+          <div><span class="section-kicker">WEEKLY RITUALS &amp; POPULAR BUILDS</span><h2>周常打卡、热门配卡与实用贴士</h2></div>
           <span class="tag-pill tag-pill--amber">周期 ${escapeHtml(snap.weekKey)} · 每周一 UTC 0:00 重置</span>
         </div>
         <div class="weekly-layout">
@@ -196,8 +183,6 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, a
           <div class="pill-group">${TIP_CATS.map((c) => `<button type="button" class="filter-pill${wState.tipCat === c ? ' is-active' : ''}" data-tip-cat="${escapeHtml(c)}">${c === 'all' ? '全部贴士' : escapeHtml(c)}</button>`).join('')}</div>
         </div>
         <div class="tips-grid">${tipsHtml}</div>
-        <div class="section-rule"><h3>奥罗金 3D 典藏器物展示墙</h3><span style="font-size:12px;color:var(--ink-muted);">支持每件器物在暖阳 3D 渲染与工程蓝图之间自由切换</span></div>
-        <div class="curio-wall">${wallHtml}</div>
       </section>`;
     rootEl.querySelectorAll('img[data-wk-img]').forEach((img) => assets.attachFallback(img, { name: img.dataset.wkFb, img: img.dataset.wkImg }));
     bindEvents();
@@ -227,9 +212,7 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, a
       }
       if (e.target.closest('[data-wk-archive]')) { weekly.archiveCurrent(); renderWeekly(); return; }
       const tip = e.target.closest('[data-tip-cat]');
-      if (tip) { wState.tipCat = tip.dataset.tipCat; renderWeekly(); return; }
-      const wall = e.target.closest('[data-wall-toggle]');
-      if (wall) { const id = wall.dataset.wallToggle; wState.curioModes[id] = wState.curioModes[id] === 'blueprint' ? 'preview' : 'blueprint'; renderWeekly(); }
+      if (tip) { wState.tipCat = tip.dataset.tipCat; renderWeekly(); }
     });
   }
 

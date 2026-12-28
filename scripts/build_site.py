@@ -18,7 +18,6 @@ EMBED_SOURCES = {
     "bounties": ROOT / "market" / "bounties.json",
     "news": ROOT / "news" / "official-zh.json",
     "manifest": ROOT / "assets" / "manifest.json",
-    "models3d": ROOT / "assets" / "3d" / "catalog.json",
 }
 
 

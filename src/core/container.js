@@ -57,12 +57,12 @@ export async function createAppContainer(options = {}) {
   const repo = new DataRepository({ win, fetcher, basePath });
   const initialData = await repo.initialize();
 
-  // Instant 0ms bootstrap from embedded manifest/3D/market snapshots + localStorage cache (SWR).
+  // Instant 0ms bootstrap from embedded manifest/market snapshots + localStorage cache (SWR).
   const embedded = win?.__SOLRELAY_EMBED__ && typeof win.__SOLRELAY_EMBED__ === 'object'
     ? win.__SOLRELAY_EMBED__
     : null;
-  const assetConfig = embedded?.manifest && embedded?.models3d
-    ? { manifest: embedded.manifest, models3d: embedded.models3d }
+  const assetConfig = embedded?.manifest
+    ? { manifest: embedded.manifest }
     : await repo.loadAssetConfigs();
 
   const worldState = new WorldStateService({ clock, dataRepo: repo });
@@ -83,7 +83,6 @@ export async function createAppContainer(options = {}) {
   const assets = new AssetResolver({
     basePath,
     manifest: assetConfig.manifest,
-    models3d: assetConfig.models3d,
     items: initialData.items,
     win,
   });
