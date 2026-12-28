@@ -6,8 +6,8 @@
 
 - **GitHub Raw JSON**：`https://raw.githubusercontent.com/LongCoderX/warframe-mastery-tracker/main/news/official-zh.json`
 - **GitHub Pages JSON**：`https://longcoderx.github.io/warframe-mastery-tracker/news/official-zh.json`
-- **最近同步时间（UTC）**：`2026-12-28T03:38:36Z`
-- **收录条数**：22 条
+- **最近同步时间（UTC）**：`2026-12-28T12:38:59Z`
+- **收录条数**：21 条
 - **人工校对译文入口**：[`news/translations.json`](./translations.json)（欢迎提交 PR 补充或润色中文译文与摘要）
 - **版权说明**：原始公告内容与链接版权归 Digital Extremes 所有；中文整理与结构化索引按 CC-BY-4.0 开放共享。
 
@@ -33,7 +33,6 @@
 | 2026-12-09 | `官方通告` | **《Tau》版本已知问题清单** · [中文全文](./articles/6b197eb3d37320856305f2bb.md) / [官方原文](https://forums.warframe.com/topic/1534579-known-issues-tau)<br>官方持续追踪更新的《Tau》45.0 版本已知 Bug 与修复进度汇总帖。 | Known Issues List | 站内中译 |
 | 2026-12-09 | `官方公告` | **在《Warframe：Tau》中觉醒于一个新的星系** · [中文全文](./articles/6b19834ae1768211ad0109cb.md) / [官方原文](https://www.warframe.com/tau)<br>踏入全新星系 Tau，探索环形都市熔城与沙暴荒原佩里塔，全新战甲 Brysko 与武器现已登场。 | Awaken To A New System In Warframe: Tau | 官方中文 |
 | 2026-12-09 | `版本热修` | **《Tau》更新 45.0.0 完整更新日志** · [中文全文](./articles/6b197bfa30673fec170879c8.md) / [官方原文](https://www.warframe.com/en/patch-notes/pc/45-0-0)<br>《Warframe》第 45 号大型更新《Tau》PC 端完整改动、新内容与平衡性调整列表。 | Tau Patch Notes | 站内中译 |
-| 2026-12-07 | `官方社区` | **2027 冬季道场展示大赛作品征集开启！** · [中文全文](./articles/6b17155f6637cead0a037ac2.md) / [官方原文](https://forums.warframe.com/topic/1533385-dojo-showcase-winter-2027/)<br>氏族建筑师现可前往官方论坛提交道场作品参与 2027 冬季道场精选展示。 | Submit Your Dojo to the Winter 2027 Showcase! | 站内中译 |
 | 2026-12-04 | `官方社区` | **现已开启：2026 周边商品冬季促销** · [中文全文](./articles/6b12ecf14cfb20a8b10dd537.md) / [官方原文](https://store.warframe.com/collections/clearance)<br>Warframe 官方周边商城冬季清仓促销活动进行中。 | Live Now: Merch Winter Sale 2026 | 官方中文 |
 | 2026-09-23 | `官方影音` | **普通话音频语言现已上线** · [中文全文](./articles/6ab3f04d2602002ae303917e.md) / [官方原文](https://www.warframe.com/news/6fcb8620c0a244826d446f401e8fe9b6)<br>Warframe 正式支持普通话游戏内语音选项。 | — | 官方中文 |
 | 2026-04-24 | `官方公告` | **官方社区更新汇总页** · [中文全文](./articles/69eb8206573bbe03e7010425.md) / [官方原文](https://wrfr.me/48p5oWC)<br>Digital Extremes 官方社区公告与活动日程集中入口。 | Official Community Updates Page! | 站内中译 |
