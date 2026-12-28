@@ -349,6 +349,7 @@
       const isFile = this.win?.location?.protocol === "file:";
       if (!isFile) {
         const data = await this._firstJson("news", [
+          [`${this.basePath}news/official-zh.json`, "static"],
           [`${this.basePath}market/news.json`, "static"]
         ]);
         if (data)
@@ -2235,6 +2236,9 @@
     ["cambion", "deimos-wyrm", "100m Fass / 50m Vome"],
     ["duviri", "duviri-spiral", "每 2 小时心境轮换"]
   ];
+  var NEWS_GITHUB_URL = "https://github.com/LongCoderX/warframe-mastery-tracker/tree/main/news";
+  var NEWS_RAW_URL = "https://raw.githubusercontent.com/LongCoderX/warframe-mastery-tracker/main/news/official-zh.json";
+  var NEWS_SRC_LABEL = { "official-zh": "官方中文", "solrelay-zh": "站内中译", "auto-zh": "自动中译" };
   function createFrontpageView({
     rootEl,
     worldState,
@@ -2251,6 +2255,9 @@
     const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
     let active3dId = "";
     let curioMode = "preview";
+    let newsArchiveOpen = false;
+    let newsTagFilter = "all";
+    let latestOfficialNews = [];
     let bound = false;
     const findItem = (name) => {
       const key = String(name || "").toLowerCase();
@@ -2286,9 +2293,50 @@
       </label>`).join("");
       return `<div class="side-panel__head"><h3>本周必做速勾</h3><span class="tag-pill tag-pill--olive">${snap.completed}/${snap.total}</span></div><div class="weekly-mini-list">${rows}</div>`;
     }
+    function renderNewsArchive() {
+      if (!newsArchiveOpen || !latestOfficialNews.length)
+        return "";
+      const tags = ["all", ...Array.from(new Set(latestOfficialNews.map((n) => n.tag).filter(Boolean)))];
+      const filtered = newsTagFilter === "all" ? latestOfficialNews : latestOfficialNews.filter((n) => n.tag === newsTagFilter);
+      const pillsHtml = tags.map((t) => `<button type="button" class="filter-pill${newsTagFilter === t ? " is-active" : ""}" data-news-tag="${escapeHtml(t)}">${t === "all" ? `全部 (${latestOfficialNews.length})` : escapeHtml(t)}</button>`).join("");
+      const listHtml = filtered.map((item) => {
+        const href = safeUrl(item.url);
+        const srcLabel = NEWS_SRC_LABEL[item.translationSource] || "中译";
+        return `
+        <article class="news-archive-row">
+          <div class="news-archive-row__meta">
+            <span class="tag-pill tag-pill--amber">${escapeHtml(item.tag || "官方公告")}</span>
+            <span class="tag-pill">${escapeHtml(srcLabel)}</span>
+            <span class="news-archive-row__date">${escapeHtml(item.date || "")}</span>
+          </div>
+          <div class="news-archive-row__body">
+            ${href ? `<a class="news-archive-row__title" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)} ↗</a>` : `<strong class="news-archive-row__title">${escapeHtml(item.title)}</strong>`}
+            ${item.summary ? `<p class="news-archive-row__sum">${escapeHtml(item.summary)}</p>` : ""}
+            ${item.enTitle && item.enTitle !== item.title ? `<div class="news-archive-row__en">${escapeHtml(item.enTitle)}</div>` : ""}
+          </div>
+        </article>`;
+      }).join("");
+      return `
+      <section class="paper-card news-archive-panel">
+        <div class="news-archive-head">
+          <div>
+            <span class="section-kicker">OPEN GITHUB ARCHIVE</span>
+            <h3>Warframe 官方公告中文归档（${filtered.length}/${latestOfficialNews.length}）</h3>
+          </div>
+          <div class="pill-group">
+            <a class="btn btn-sm" href="${NEWS_GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub 目录 ↗</a>
+            <a class="btn btn-sm btn-amber" href="${NEWS_RAW_URL}" target="_blank" rel="noopener noreferrer">开放 JSON ↗</a>
+            <button type="button" class="btn btn-sm" data-toggle-news-archive>收起</button>
+          </div>
+        </div>
+        <div class="pill-group" style="margin-bottom:12px;">${pillsHtml}</div>
+        <div class="news-archive-list">${listHtml}</div>
+      </section>`;
+    }
     function render(worldSnap) {
       const brief = news.getVersionBrief();
       const officialNews = Array.isArray(worldSnap?.news) && worldSnap.news.length ? worldSnap.news : brief.highlights || [];
+      latestOfficialNews = officialNews;
       const leadNews = officialNews[0] || {
         title: "前往 Warframe 官方新闻中心查看最新公告",
         url: "https://www.warframe.com/news",
@@ -2308,13 +2356,14 @@
       const spotlights = assets.getFeaturedItems().map((fi) => ({ fi, matched: findItem(fi.name) })).filter((x) => x.matched).slice(0, 4);
       const hlHtml = subNews.map((item) => {
         const href = safeUrl(item.url);
+        const srcTag = item.translationSource === "solrelay-zh" || item.translationSource === "auto-zh" ? " · 站内中译" : "";
         const inner = `
         <div class="hero-hl__meta">
-          <span>${escapeHtml(item.tag || "官方公告")}</span>
+          <span>${escapeHtml(item.tag || "官方公告")}${srcTag}</span>
           <span>${escapeHtml(item.date || "")}</span>
         </div>
         <strong>${escapeHtml(item.title)}</strong>
-        <span class="hero-hl__more">阅读官方公告 ↗</span>`;
+        <span class="hero-hl__more">${escapeHtml(item.summary || "阅读官方公告")} ↗</span>`;
         return href ? `<a class="hero-hl" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<div class="hero-hl">${inner}</div>`;
       }).join("");
       const cyclesHtml = WORLD_ROWS.map(([key, icon, sub]) => {
@@ -2366,13 +2415,15 @@
                 <span class="hero-kicker">${escapeHtml(leadNews.tag || "官方公告")}${leadNews.date ? ` · ${escapeHtml(leadNews.date)}` : ""}</span>
                 <h2 class="hero-title"><a class="hero-title-link" href="${escapeHtml(leadNewsHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(leadNews.title)} ↗</a></h2>
                 <p class="hero-summary">
-                  <span>同步自 Warframe 官方公告频道，点击标题或下方动态直达官方原文。</span>
-                  <a class="hero-all-link" href="https://www.warframe.com/news" target="_blank" rel="noopener noreferrer">全部官方新闻 ↗</a>
+                  <span>${escapeHtml(leadNews.summary || "同步自 Warframe 官方公告频道，点击标题或下方动态直达官方原文。")}</span>
+                  <button type="button" class="hero-action-btn" data-toggle-news-archive>${newsArchiveOpen ? "收起公告归档 ▴" : `全部官方公告 (${officialNews.length}) ▾`}</button>
+                  <a class="hero-all-link" href="${NEWS_GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub 开源中译 ↗</a>
                 </p>
                 <div class="hero-highlights">${hlHtml}</div>
               </div>
             </div>
           </article>
+          <div id="frontpage-news-archive">${renderNewsArchive()}</div>
 
           <section>
             <div class="section-rule">
@@ -2461,6 +2512,24 @@
           const b = rootEl.querySelector("#frontpage-curio-box");
           if (b)
             b.innerHTML = renderCurioBox();
+          return;
+        }
+        if (e.target.closest("[data-toggle-news-archive]")) {
+          newsArchiveOpen = !newsArchiveOpen;
+          const box = rootEl.querySelector("#frontpage-news-archive");
+          if (box)
+            box.innerHTML = renderNewsArchive();
+          const btn = rootEl.querySelector(".hero-action-btn");
+          if (btn)
+            btn.textContent = newsArchiveOpen ? "收起公告归档 ▴" : `全部官方公告 (${latestOfficialNews.length}) ▾`;
+          return;
+        }
+        const tagBtn = e.target.closest("[data-news-tag]");
+        if (tagBtn) {
+          newsTagFilter = tagBtn.dataset.newsTag || "all";
+          const box = rootEl.querySelector("#frontpage-news-archive");
+          if (box)
+            box.innerHTML = renderNewsArchive();
         }
       });
       rootEl.addEventListener("change", (e) => {

@@ -1,0 +1,46 @@
+name: Update official Chinese news feed
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "backend/news_translator.py"
+      - "news/translations.json"
+      - "scripts/build_news_feed.py"
+      - ".github/workflows/update-news.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: official-news-feed
+  cancel-in-progress: true
+
+jobs:
+  update-news:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build translated official Chinese news feed
+        run: python3 scripts/build_news_feed.py
+
+      - name: Commit and push open Chinese news feed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news/official-zh.json news/README.md market/news.json
+          if git diff --cached --quiet; then
+            echo "官方公告无变化，不提交"
+            exit 0
+          fi
+          git commit -m "chore(news): 同步官方中文公告开源归档 [skip ci]"
+          git pull --rebase origin main
+          git push

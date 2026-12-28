@@ -174,13 +174,27 @@ class WorldStateServiceTests(unittest.TestCase):
         self.assertEqual(result["cycles"]["cetus"]["state"], "night")
 
     def test_official_chinese_news_extraction_and_sanitization(self) -> None:
+        from backend.news_translator import NewsTranslator, translate_en_title
+
+        self.assertEqual(translate_en_title("Tau: Hotfix 45.0.5"), "《Tau》热修 45.0.5 更新日志")
+        self.assertEqual(translate_en_title("Holiday Break Gift of the Lotus Alerts!"), "节日假期「Lotus 的馈赠」警报开启！")
+        self.assertIn("强固连结", translate_en_title("PSA: Performance Issues with Reinforced Bond & Tenacious Bond"))
+        self.assertIn("坚韧连结", translate_en_title("PSA: Performance Issues with Reinforced Bond & Tenacious Bond"))
+
         now = dt.datetime(2026, 12, 28, 0, 0, 0, tzinfo=dt.timezone.utc).timestamp()
         remote = {
             "Events": [
                 {
                     "_id": {"$oid": "skip-lotus"},
+                    "Date": {"$date": {"$numberLong": "1796960220000"}},
                     "Messages": [{"LanguageCode": "zh", "Message": "/Lotus/Language/JoinDiscord"}],
                     "Prop": "https://discord.com/invite/playwarframe",
+                },
+                {
+                    "_id": {"$oid": "en-only-hotfix"},
+                    "Date": {"$date": {"$numberLong": "1797525060000"}},
+                    "Messages": [{"LanguageCode": "en", "Message": "Tau: Hotfix 45.0.9"}],
+                    "Prop": "https://www.warframe.com/en/patch-notes/pc/45-0-9",
                 },
                 {
                     "_id": {"$oid": "news-old"},
@@ -202,16 +216,21 @@ class WorldStateServiceTests(unittest.TestCase):
         config = AppConfig.from_root()
         cache = Mock()
         cache.get_or_fetch.return_value = (remote, now, False)
-        service = WorldStateService(Mock(), cache, Mock(), Mock(), config, clock=lambda: now)
+        translator = NewsTranslator(translations_path=Path("/nonexistent/translations.json"))
+        service = WorldStateService(Mock(), cache, Mock(), Mock(), config, clock=lambda: now, news_translator=translator)
 
         result = service.get_data()
         news = result["news"]
-        self.assertEqual(len(news), 2)
+        self.assertEqual(len(news), 3)
         self.assertEqual(news[0]["title"], "Prime 重生新年活动即将上线")
         self.assertEqual(news[0]["url"], "https://www.warframe.com/en/news/prime-resurgence")
-        self.assertEqual(news[0]["tag"], "Prime")
-        self.assertEqual(news[1]["url"], "https://www.youtube.com/watch?v=wqIZvGwcezw")
-        self.assertEqual(news[1]["tag"], "官方影音")
+        self.assertEqual(news[0]["tag"], "活动警报")
+        self.assertEqual(news[0]["translationSource"], "official-zh")
+        self.assertEqual(news[1]["title"], "《Tau》热修 45.0.9 更新日志")
+        self.assertEqual(news[1]["tag"], "版本热修")
+        self.assertEqual(news[1]["translationSource"], "auto-zh")
+        self.assertEqual(news[2]["url"], "https://www.youtube.com/watch?v=wqIZvGwcezw")
+        self.assertEqual(news[2]["tag"], "官方影音")
 
 
 class HttpHandlerSecurityTests(unittest.TestCase):
@@ -237,6 +256,7 @@ class HttpHandlerSecurityTests(unittest.TestCase):
             "/index.html",
             "/data.js",
             "/market/junk.json",
+            "/news/official-zh.json",
             "/assets/generated/hero-cetus-dawn.webp",
             "/src/styles.css",
             "/dist/app.bundle.js",

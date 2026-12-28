@@ -21,7 +21,7 @@ PUBLIC_ROOT_FILES = frozenset({
     "/favicon-32.png",
     "/apple-touch-icon.png",
 })
-PUBLIC_PREFIXES = ("/src/", "/dist/", "/assets/", "/market/")
+PUBLIC_PREFIXES = ("/src/", "/dist/", "/assets/", "/market/", "/news/")
 SITE_CSP = (
     "default-src 'self'; "
     "script-src 'self'; "

@@ -119,6 +119,7 @@ export class DataRepository {
     const isFile = this.win?.location?.protocol === 'file:';
     if (!isFile) {
       const data = await this._firstJson('news', [
+        [`${this.basePath}news/official-zh.json`, 'static'],
         [`${this.basePath}market/news.json`, 'static'],
       ]);
       if (data) return data;

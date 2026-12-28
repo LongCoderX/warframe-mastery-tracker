@@ -5,7 +5,6 @@ from __future__ import annotations
 import datetime as dt
 import math
 import time
-import urllib.parse
 from typing import Callable
 
 from .baro_helpers import RELAY_NAMES, date_iso, date_ms
@@ -13,6 +12,7 @@ from .cache import DiskCacheStore
 from .catalog import CatalogRepository
 from .config import AppConfig
 from .market_service import iso
+from .news_translator import NewsTranslator
 
 
 CETUS_EPOCH = dt.datetime(2018, 1, 1, 0, 0, 38, 81000, tzinfo=dt.timezone.utc).timestamp()
@@ -31,49 +31,6 @@ def _ceil(value: float) -> int:
     return max(0, int(math.ceil(value)))
 
 
-def _clean_announcement_url(raw_url: object) -> str:
-    url = str(raw_url or "").strip()
-    if not url:
-        return ""
-    if url.startswith("http://"):
-        url = "https://" + url[len("http://"):]
-    if not url.startswith("https://"):
-        return ""
-    # Some official DE news URLs append a second '?' before utm_* (e.g. youtube watch?v=xxx?utm_medium=...).
-    if url.count("?") > 1:
-        head, _, tail = url.partition("?")
-        tail = tail.replace("?", "&")
-        url = f"{head}?{tail}"
-    parsed = urllib.parse.urlsplit(url)
-    if not parsed.netloc:
-        return ""
-    kept_query = [
-        (k, v)
-        for k, v in urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)
-        if not k.lower().startswith("utm_")
-    ]
-    return urllib.parse.urlunsplit((
-        parsed.scheme,
-        parsed.netloc,
-        parsed.path,
-        urllib.parse.urlencode(kept_query),
-        "",
-    ))
-
-
-def _news_tag(title: str) -> str:
-    low = title.lower()
-    if "prime" in low:
-        return "Prime"
-    if "tennogen" in low:
-        return "TennoGen"
-    if any(k in title for k in ("预告", "原声带", "观看", "音频")):
-        return "官方影音"
-    if any(k in title for k in ("周边", "打印", "促销")):
-        return "官方社区"
-    return "官方公告"
-
-
 class WorldStateService:
     def __init__(
         self,
@@ -85,6 +42,7 @@ class WorldStateService:
         *,
         clock: Callable[[], float] = time.time,
         logger: Callable[[str], None] | None = None,
+        news_translator: NewsTranslator | None = None,
     ) -> None:
         self._catalog = catalog_repo
         self._cache = cache_store
@@ -93,6 +51,7 @@ class WorldStateService:
         self._config = config
         self._clock = clock
         self._logger = logger or (lambda _message: None)
+        self._news_translator = news_translator or NewsTranslator()
 
     @staticmethod
     def _cycle(key: str, name: str, state: str, label: str, start: float, end: float, duration: int, now: float) -> dict:
@@ -209,46 +168,8 @@ class WorldStateService:
             "character": entry.get("Character") or "Baro Ki'Teer",
         }
 
-    @staticmethod
-    def _official_news(raw: dict) -> list[dict]:
-        entries = raw.get("Events") if isinstance(raw.get("Events"), list) else []
-        items: list[dict] = []
-        seen_urls: set[str] = set()
-        for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            messages = entry.get("Messages") if isinstance(entry.get("Messages"), list) else []
-            zh_msg = next(
-                (str(m.get("Message") or "").strip() for m in messages if isinstance(m, dict) and m.get("LanguageCode") == "zh"),
-                "",
-            )
-            if not zh_msg or zh_msg.startswith("/Lotus/"):
-                continue
-            url = _clean_announcement_url(entry.get("Prop"))
-            if not url or url in seen_urls:
-                continue
-            seen_urls.add(url)
-            en_msg = next(
-                (str(m.get("Message") or "").strip() for m in messages if isinstance(m, dict) and m.get("LanguageCode") == "en"),
-                "",
-            )
-            ts_ms = date_ms(entry.get("Date"))
-            published_at = date_iso(entry.get("Date"))
-            date_str = published_at[:10] if published_at else ""
-            raw_id = entry.get("_id")
-            oid = raw_id.get("$oid") if isinstance(raw_id, dict) else ""
-            items.append({
-                "id": str(oid or url),
-                "title": zh_msg,
-                "enTitle": en_msg if en_msg and not en_msg.startswith("/Lotus/") else "",
-                "url": url,
-                "tag": _news_tag(zh_msg),
-                "date": date_str,
-                "publishedAt": published_at,
-                "_ts": ts_ms,
-            })
-        items.sort(key=lambda item: item["_ts"], reverse=True)
-        return [{k: v for k, v in item.items() if k != "_ts"} for item in items[:12]]
+    def _official_news(self, raw: dict) -> list[dict]:
+        return self._news_translator.extract_official_news(raw)
 
     def get_data(self, *, force: bool = False) -> dict:
         now = self._clock()
