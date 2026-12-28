@@ -1,12 +1,7 @@
-QUEST_ARCS = [
-    {"k": "arc1", "cat": "main", "n": "第一章 · Tenno 觉醒"},
-    {"k": "arc2", "cat": "main", "n": "第二章 · 你是谁"},
-    {"k": "arc3", "cat": "main", "n": "第三章 · 新纪之战"},
-    {"k": "arc4", "cat": "main", "n": "第四章 · 虚空战争传奇"},
-    {"k": "arc5", "cat": "main", "n": "第五章 · 望向 Tau"},
-    {"k": "side", "cat": "side", "n": "支线任务"},
-    {"k": "warframe", "cat": "warframe", "n": "战甲系列任务"},
-]
+QUEST_ARCS = [ {"k": "arc1", "cat": "main", "n": "第一章 · Tenno 觉醒"}, {"k": "arc2", "cat": "main", "n": "第二章 · 你是谁"},
+    {"k": "arc3", "cat": "main", "n": "第三章 · 新纪之战"}, {"k": "arc4", "cat": "main", "n": "第四章 · 虚空战争传奇"},
+    {"k": "arc5", "cat": "main", "n": "第五章 · 望向 Tau"}, {"k": "side", "cat": "side", "n": "支线任务"},
+    {"k": "warframe", "cat": "warframe", "n": "战甲系列任务"}, ]
 QUESTS = [
     {"id": "awakening", "name": "觉醒", "en": "Awakening", "cat": "main", "arc": "arc1", "mr": 0, "prereqs": [], "unlocks": ["首次登录游戏自动开启"], "start": "新建账号进入游戏时自动触发，亦可在资料库重玩。", "rewards": ["初始战甲（Excalibur / Mag / Volt 三选一）", "初始武器套件"], "rewardItems": [], "desc": "沉睡数百年的 Tenno 被 Lotus 唤醒，逃离 Grineer 沃尔上尉的追捕并取回轨道飞行器。", "wiki": "https://wiki.warframe.com/w/Awakening", "wikiZh": "https://warframe.huijiwiki.com/wiki/%E8%A7%89%E9%86%92"},
     {"id": "vors-prize", "name": "沃尔的战利品", "en": "Vor's Prize", "cat": "main", "arc": "arc1", "mr": 0, "prereqs": ["awakening"], "unlocks": ["完成《觉醒》后自动接取"], "start": "完成《觉醒》后在轨道飞行器自动开启。", "rewards": ["轨道飞行器核心模块（星图/军械库/铸造厂/商店）", "伯斯顿蓝图", "25,000 现金"], "rewardItems": ["Burston"], "desc": "解除沃尔上尉植入战甲的蛔虫装置，逐步修复轨道飞行器的各项核心功能。", "wiki": "https://wiki.warframe.com/w/Vor%27s_Prize", "wikiZh": "https://warframe.huijiwiki.com/wiki/%E6%B2%83%E5%B0%94%E7%9A%84%E6%88%98%E5%88%A9%E5%93%81"},
