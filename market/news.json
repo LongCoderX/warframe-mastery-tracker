@@ -4,7 +4,7 @@
   "rawUrl": "https://raw.githubusercontent.com/LongCoderX/warframe-mastery-tracker/main/news/official-zh.json",
   "pagesUrl": "https://longcoderx.github.io/warframe-mastery-tracker/news/official-zh.json",
   "license": "CC-BY-4.0 (original announcements copyright Digital Extremes)",
-  "fetchedAt": "2026-12-28T03:32:44Z",
+  "fetchedAt": "2026-12-28T03:38:23Z",
   "source": "warframe-official-zh-open",
   "count": 22,
   "items": [
@@ -17,7 +17,10 @@
       "enTitle": "Prime Resurgence New Year’s Event Coming Soon",
       "summary": "1 月 7 日起多款 Prime 战甲限时返场迎接新年，可在瓦奇娅处用阿耶精华或御品阿耶精华兑换。",
       "url": "https://www.warframe.com/en/news/prime-resurgence-new-years-event-2027",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b2ac94493350d3dc90a2d03.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b2ac94493350d3dc90a2d03.md",
+      "contentMd": "## 2027 Prime 重生新年活动\n\n> 美东冬令时间 2027 年 1 月 7 日下午 2 点至 2 月 4 日下午 2 点 · 单轮全开放轮换\n\nTenno，扩充你的军械库来迎接新年！**2027 Prime 重生新年活动**将于美东冬令时间 **1 月 7 日下午 2 点**正式开启。\n\n本次活动采用**单轮轮换制**，以下 **8 款 Prime 战甲**及其配套 Prime 武器与专属配件将在整个活动期间持续在瓦奇娅处开放兑换（可使用**阿耶精华**换取对应遗物，或使用**御品阿耶精华**直接兑换）：\n\n### 本期回归 Prime 战甲名单\n\n- **Limbo Prime** 与 **Trinity Prime**\n- **Atlas Prime** 与 **Vauban Prime**\n- **Gauss Prime** 与 **Grendel Prime**\n- **Chroma Prime** 与 **Zephyr Prime**\n\n### 备战建议\n\n- 活动开启前可前往本站「**平原赏金**」频道，添加 `阿耶精华` 监控提醒，高效囤积阿耶精华。\n- 兑换遗物后建议在招募频道组 4 人同遗物「光辉」车队，稀有金部件掉率可大幅提升。"
     },
     {
       "id": "6b29b59cd8350246f007a6b0",
@@ -28,7 +31,10 @@
       "enTitle": "Community Streams Return in January",
       "summary": "Digital Extremes 宣布节假日期间暂停社区直播，常规直播节目将于 2027 年 1 月恢复播出。",
       "url": "https://forums.warframe.com/topic/1540408-community-streams-return-in-january-2027/",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b29b59cd8350246f007a6b0.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b29b59cd8350246f007a6b0.md",
+      "contentMd": "## 官方社区直播将于 1 月回归\n\n> 发布日期：2026-12-21 · Digital Extremes 社区团队通告\n\nDigital Extremes 社区团队宣布，由于岁末节假日休假安排，近期暂停常规的官方社区直播节目（包括 **Prime Time** 与国际社区直播）。\n\n### 安排说明\n\n- 常规官方社区直播将于 **2027 年 1 月**恢复正常播出节奏。\n- 休假期间玩家仍可参与全分区 **《Tau》Twitch 掉宝活动**（2026-12-23 至 2027-01-06）以及游戏内的 **节日假期「Lotus 的馈赠」警报**。\n- 具体 1 月首播日期与直播掉宝内容请留意官方论坛原帖更新。"
     },
     {
       "id": "6b29b557e817d5329e065711",
@@ -39,18 +45,24 @@
       "enTitle": "Tau Twitch Drop Campaign",
       "summary": "12 月 23 日起观看 Warframe 分区直播即可参与《Tau》全目录 Twitch 掉宝活动，需先绑定账号。",
       "url": "https://forums.warframe.com/topic/1539620-tau-directory-wide-twitch-drops-campaign-pt-2-starts-december-23/",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b29b557e817d5329e065711.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b29b557e817d5329e065711.md",
+      "contentMd": "## 《Tau》Twitch 掉宝活动（第二阶段）\n\n> 活动时间：2026 年 12 月 23 日起至 2027 年 1 月 6 日 · Twitch 全 Warframe 分区直播间有效\n\n为庆祝大型更新《Warframe：Tau》上线，官方开启全目录 Twitch 掉宝第二阶段活动。只要绑定了 Warframe 与 Twitch 账号，在活动期间观看 **Twitch Warframe 分区任意开启掉宝的直播间** 达到指定时长即可领取奖励。\n\n### 累计观看时长奖励\n\n- **累计观看 1 小时**：熔城溺亡者展示图（Fornax Drowners Display，社区画师 Eleanor Gooch & ZliDE 创作）\n- **累计观看 2 小时**：Brysko 与莱卡展示图（Brysko and Laika Display）\n- **累计观看 3 小时**：熔城卡牌盲袋（Fornax Card Grab Bag，随机开出熔城相关奖励）\n\n### 参与方式\n\n1. 登录 Warframe 官网「账号管理」确认已正确绑定 Twitch 账号。\n2. 在 Twitch 观看带有「已启用掉宝 / Drops Enabled」标签的 Warframe 直播。\n3. 达到时长后记得在 Twitch「掉宝与奖励」背包中手动点击领取，奖励将自动发至游戏内收件箱。"
     },
     {
       "id": "6b2597d007adfbcf6206d681",
       "date": "2026-12-18",
       "publishedAt": "2026-12-18T20:27:00Z",
       "tag": "官方通告",
-      "title": "官方通告：从 Fornax 中枢启动 Tau 警报的异常说明",
+      "title": "官方通告：从熔城（Fornax）中枢启动 Tau 警报的异常说明",
       "enTitle": "PSA: Issues When Starting the Tau Alert from a Fornax Hub",
-      "summary": "官方针对在 Fornax 中枢直接开启 Tau 警报时遇到的异常问题发布说明与排查指引。",
+      "summary": "官方针对在熔城中枢直接开启 Tau 警报时遇到的异常问题发布说明与排查指引。",
       "url": "https://forums.warframe.com/topic/1539684-psa-issues-when-starting-the-tau-alert-from-a-fornax-hub/",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b2597d007adfbcf6206d681.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b2597d007adfbcf6206d681.md",
+      "contentMd": "## 官方通告：从熔城（Fornax）中枢启动 Tau 警报的异常说明\n\n> 发布日期：2026-12-18 · Digital Extremes 官方技术通告\n\n官方接到部分玩家反馈：在 Tau 星系的**熔城（Fornax）中枢**内直接启动 Tau 警报任务时，可能会遇到匹配异常、无法正常进入任务或结算流程受阻的情况。\n\n### 临时规避建议\n\n- 如在熔城中枢内开启 Tau 警报遇到异常，建议**先返回轨道飞行器**，通过星图导航切换至 Tau 星系后再启动对应警报任务。\n- 遇到持续卡死或无敌人刷新时，可彻底退出并重启游戏客户端后重试。\n- 详细排查进展与后续修复状态请参考官方论坛原帖。"
     },
     {
       "id": "6b246631d4ad78029b0416f0",
@@ -61,7 +73,10 @@
       "enTitle": "Holiday Break Gift of the Lotus Alerts!",
       "summary": "节日假期期间上线多场限时「Lotus 的馈赠」警报任务，记得及时登录领取限定奖励。",
       "url": "https://forums.warframe.com/topic/1539370-holiday-break-gift-of-the-lotus-alerts/",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b246631d4ad78029b0416f0.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b246631d4ad78029b0416f0.md",
+      "contentMd": "## 节日假期「Lotus 的馈赠」警报开启！\n\n> 发布日期：2026-12-17 · 双星系两波限定高价值奖励\n\n为感谢玩家对《Warframe：Tau》的支持并对上线初期的异常问题表达诚意，官方在节日假期期间于**始源星系**与**Tau 星系**同步推出两波限时「Lotus 的馈赠」警报任务。\n\n### 第一波警报（12 月 18 日 — 12 月 26 日）\n\n- **始源星系**：成品 **Umbra Forma** ×1、**主要武器赋能槽连接器** ×1\n- **Tau 星系**（需完成《Tau》系列任务）：熔城联盟王牌卡（Fornax Alliance Ace Card）与 **20,000 筹码**\n\n### 第二波警报（12 月 26 日 — 1 月 3 日）\n\n- **始源星系**：成品 **Forma** ×1、**奥罗金反应堆** ×1、**奥罗金催化剂** ×1\n- **Tau 星系**：Tau 专属资源与限定外观奖励（Vespidae Lashalus 与 150 Distilled Lashali）\n\n> 提醒：如从熔城中枢直接开启 Tau 警报遇到异常，建议切回轨道飞行器通过星图发起任务。"
     },
     {
       "id": "6b242fd5bdf725a1b408162e",
@@ -72,7 +87,10 @@
       "enTitle": "PSA: Inability to Access the Tau Quest (Workaround)",
       "summary": "针对部分玩家无法正常开启《Tau》系列任务的情况，官方已在论坛给出临时绕过方案。",
       "url": "https://forums.warframe.com/topic/1539288-psa-inability-to-access-the-tau-quest-workaround/",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b242fd5bdf725a1b408162e.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b242fd5bdf725a1b408162e.md",
+      "contentMd": "## 官方通告：无法进入《Tau》系列任务的临时解决方案\n\n> 发布日期：2026-12-17 · Digital Extremes 官方通告\n\n部分满足前置条件的玩家反馈，在资料库或星图导航尝试开启/继续《Tau》系列任务时，出现无法进入、点击无响应或进度卡死的问题。\n\n### 建议排查与临时绕过步骤\n\n1. **确认前置任务完整完成**：需先完成所有前期主线，包括《Tau 序章》全部章节（Lua、Vessel 与 Eris Mortem）。\n2. **切回默认「轨道飞行器」基地**：如果你当前将行动基地设在其他中枢/营地，尝试切回标准轨道飞行器后再从资料库启动《Tau》任务。\n3. **完全重启客户端**：若此前发生过崩溃循环，请彻底关闭游戏与启动器重新登录。\n4. **若仍卡在特定任务阶段**：可通过官方客服提交工单，协助跳过存在异常的阶段。"
     },
     {
       "id": "6b2454c2ab9bd46fe3088071",
@@ -83,7 +101,10 @@
       "enTitle": "Tau: Hotfix 45.0.5",
       "summary": "《Warframe：Tau》PC 端热修 45.0.5 + 45.0.5.1 修复与改动明细，点击直达官方更新说明。",
       "url": "https://www.warframe.com/en/patch-notes/pc/45-0-5",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b2454c2ab9bd46fe3088071.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b2454c2ab9bd46fe3088071.md",
+      "contentMd": "## 《Tau》热修 45.0.5 + 45.0.5.1 更新日志\n\n> 发布日期：2026-12-17 · PC 端热修完整中译\n\n### 热修 45.0.5.1 改动\n\n- **暂时移除熔城赏金中的「击杀 X 名卓越者」目标**：熔城当前的卓越者生成率存在更深层异常导致体验受挫，团队将在新年彻底修复前暂时移除该赏金目标。\n- **「抛白金」表情动作**现应玩家呼声改为**无限循环播放**。\n- **视觉特效强度滑块新增归零效果**（PC 临时方案，界面显示 10 但实际按 0 生效）：\n  - 可完全关闭熔城常规游玩区域中的黑雨与闪电闪烁特效，缓解光敏不适。\n  - 天空盒本身的红光闪烁（如双子 Boss 战后部分系列任务桥段）暂不受该滑块影响；如对光敏敏感，可联系客服协助跳过对应系列任务阶段。\n\n---\n\n### 热修 45.0.5 核心改动\n\n#### 熔城敌人刷新修复与优化\n- **小队刷怪点复用频率翻倍**：改善熔城开阔地图中小队游玩时敌人刷怪枯竭的问题。\n- **修复完成熔城「虚空洪流」后后续任务不刷怪的 Bug**：开发团队认为这是导致熔城完全无敌人的主要原因。\n- **修复经由环路/夜行在中枢间切换后后续任务不触发「黑雨」的问题**；为防卡关，同时暂时移除「淹没溺亡者」赏金词条至新年。\n\n#### 掉落、声望与经济调整\n- **提高熔城敌人掉落「奇美拉馏出物（Chimeric Distillate）」的概率**：鉴于熔城联盟 5 级需要 100 个，除破坏容器外击杀敌人现在也是更可靠的来源；新增类似氩结晶的**掉落路标**与**拾取弹窗**。\n- **下调 Vyathan 处「阴晴右拳套蓝图」声望售价**：从 **15,000 声望** 降至 **5,000 声望**；此前高价购买的玩家已通过脚本在收件箱补发熔城联盟卡牌作为差价退还。\n- **「保险噩梦（作乱）」赏金词条的高价值目标上限下调至 15 个**，减少高通缉度小队漏掉目标被迫折返的情况。\n- **「野猪 Prime」与「狼牙 Prime」蓝图的杜卡德金币价值由 15 上调至 25**（因在不同遗物中同时存在铜/银稀有度）。\n- 优化《Tau 序章》中的一项任务目标描述以消除歧义，并为热修 45.0.4 前按错误价格购买「太阳女王装饰」的玩家退还筹码。\n\n#### 重要 Bug 修复\n- 修复**全能裂缝**无法在熔城刷新的问题。\n- 修复溺亡者被布娃娃击飞后无法击杀、导致「击杀敌人推进」任务卡死的问题。\n- 修复 **Evasive Recovery** 分别按翻滚、子弹跳、二段跳叠加三层导致回复量翻三倍的问题，现统一共享层数，恢复设计上限 **30 生命/秒**。\n- 修复 **古纪 N27、古纪 O8 与中纪 D11 遗物** 未在 Catulast 商品列表出现的问题。\n- 修复部分玩家完成《Tau》系列任务后未播放结局透视画过场的问题。\n- 修复存在进行中系列任务时无法显示《熔城线报》线索的问题。\n- 修复星图切换 Tau / 始源星系时缺失音效的问题。\n- 修复所有玩家阵亡后敌方单位突破上限继续刷怪导致性能骤降甚至崩溃的问题。\n- 修复熔城虚空洪流崩溃、Banshee 相关崩溃，以及沙暴生存、Dagath、Brysko 被动等多项脚本错误。"
     },
     {
       "id": "6b231793739c6901570a339c",
@@ -94,7 +115,10 @@
       "enTitle": "PSA: Performance Issues with Reinforced Bond & Tenacious Bond",
       "summary": "官方正在调查同伴 MOD「强固连结」与「坚韧连结」引发的性能下降问题，并提供临时规避方案。",
       "url": "https://forums.warframe.com/topic/1538986-psa-performance-issues-caused-by-reinforced-bond-and-tenacious-bond-investigating-workaround/",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b231793739c6901570a339c.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b231793739c6901570a339c.md",
+      "contentMd": "## 官方通告：「强固连结」与「坚韧连结」性能问题说明\n\n> 发布日期：2026-12-16 · Digital Extremes 官方技术通告\n\n官方已确认并正在调查由同伴 MOD **「强固连结」（Reinforced Bond）** 与 **「坚韧连结」（Tenacious Bond）** 引发的严重帧率骤降与卡顿问题。\n\n### 问题成因\n\n- 当玩家的常规同伴与战甲召唤型同伴（例如新战甲 **Brysko 的猎犬莱卡** 等多同伴共存配置）同时生效这两张连结 MOD 时，可能触发异常循环计算，造成游戏帧数大幅下跌甚至持续卡顿。\n\n### 官方临时规避方案\n\n- 在正式热修实装前，如果你在游玩过程中遇到突发性掉帧或卡顿，建议检查当前配装，**暂时卸下同伴上的「强固连结」与「坚韧连结」**。\n- 团队已将该问题列入高优先级修复队列，后续进展将在官方论坛原帖同步。"
     },
     {
       "id": "6b22b64b1f7abed90e05744b",
@@ -105,7 +129,10 @@
       "enTitle": "3D Print Brysko at Home!",
       "summary": "社区创作者 Musingtian 分享的 Tau 侦探 Brysko 雕像 3D 打印模型现已开放下载。",
       "url": "https://www.warframe.com/news/print-your-own-brysko-sculpture-from-musingtian",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b22b64b1f7abed90e05744b.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b22b64b1f7abed90e05744b.md",
+      "contentMd": "## 使用 Musingtian 设计的模型，打印属于你自己的 Brysko 雕像\n\n> 发布于 2026-12-16 · 官方中文原文整理\n\n让这位饱经沧桑的 Tau 星系侦探走进现实！这款全新的 **Brysko 雕像**由《Warframe》社区创作者 **MusingTian** 倾力打造。\n\n### 雕像亮点与获取方式\n\n- 我们的**第 67 款战甲 Brysko** 经过精雕细琢，被还原成了细节丰富的微缩收藏雕像。\n- 玩家可前往官方公告页面**免费下载 Brysko 雕像 STL 文件**，直接使用 3D 打印机打印并自由上色创作。\n- 完成后欢迎在社交媒体带上 `#Warframe` 标签分享你的作品，也可在 Twitter 与 Bilibili 关注创作者 **MusingTian** 的更多作品。"
     },
     {
       "id": "6b216436e760bb00750c3e53",
@@ -116,7 +143,10 @@
       "enTitle": "Stream the Warframe: Tau Official Soundtrack",
       "summary": "《Warframe：Tau》新星系官方原声音乐现已上架各大流媒体平台。",
       "url": "https://www.warframe.com/news/warframe-tau-official-soundtrack",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b216436e760bb00750c3e53.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b216436e760bb00750c3e53.md",
+      "contentMd": "## 《Warframe：Tau》官方原声带现已上线\n\n> 发布于 2026-12-15 · 官方中文原文整理\n\n全新的星图设定在遥远的 **Tau 星系**双日之间，而这一切都始于环形城市**熔城**。为了塑造熔城充满黑色电影质感的 Sentient 世界，《Warframe》音效团队以受神游舞曲（Trip-Hop）启发的方式，将烟雾缭绕的暗黑旋律、嘻哈节拍、现场爵士乐演奏与经典 Sentient 音色融为一体。\n\n### 上线流媒体平台\n\n- **Spotify** / **Apple Music** / **YouTube Music** / **Amazon Music** / **Tidal** / **Deezer** / **Bandcamp**\n\n### 精选主打曲目\n\n1. **《顶峰之上》**（View From The Top）— 作曲：Matthew Chalmers / 演唱：Jill Harris / 制作：Erich Preston、Matthew Chalmers\n2. **《梦》** — 作曲与演唱：Matthew Chalmers\n3. **《无名小卒》** — 作曲与演唱：Matthew Chalmers\n\n完整专辑曲目、完整中文歌词与制作人员名单可点击底部「查看官方原文」前往官网原声带专题页收听与浏览。"
     },
     {
       "id": "6b1b724373663b138f0ea141",
@@ -127,7 +157,10 @@
       "enTitle": "Watch Now – Warframe: Tau Accolades Trailer",
       "summary": "《Warframe：Tau》媒体赞誉预告片现已发布。",
       "url": "https://www.youtube.com/watch?v=wqIZvGwcezw",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b1b724373663b138f0ea141.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b1b724373663b138f0ea141.md",
+      "contentMd": "## 立即观看 – 《Warframe：Tau 赞誉预告片》\n\n> 发布日期：2026-12-11 · 官方影音\n\nDigital Extremes 发布 **《Warframe：Tau》媒体赞誉预告片**，汇集海外游戏媒体对《Warframe》第 45 号大型扩展《Tau》的评价与全新星图、熔城环形都市、佩里塔荒原及第 67 款战甲 Brysko 的实机精彩画面。\n\n- 点击下方「查看官方原文」可直接跳转至 YouTube 官方频道观看高清预告片。"
     },
     {
       "id": "6b19c91e9bfc0d44150c0fd8",
@@ -138,7 +171,10 @@
       "enTitle": "Tau Merch Collection",
       "summary": "Warframe 官方商城上架全新《Tau》主题周边商品系列。",
       "url": "https://store.warframe.com/collections/tau-collection",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b19c91e9bfc0d44150c0fd8.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b19c91e9bfc0d44150c0fd8.md",
+      "contentMd": "## Tau 周边商品组合包\n\n> 发布日期：2026-12-09 · Warframe 官方周边商城\n\n配合《Warframe：Tau》大型更新上线，Warframe 官方周边商城同步上架全新 **Tau 主题周边商品系列**，包含限定服饰与主题收藏品。\n\n- 点击下方「查看官方原文」可前往官方周边商城浏览全部款式与尺码信息。"
     },
     {
       "id": "6b19a0b005454dc8ed072db6",
@@ -149,7 +185,10 @@
       "enTitle": "TennoGen Tau Available Now",
       "summary": "新一期社区创作者设计的 TennoGen Tau 外观现已实装上架。",
       "url": "https://www.warframe.com/news/tennogen-tau-available-now",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b19a0b005454dc8ed072db6.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b19a0b005454dc8ed072db6.md",
+      "contentMd": "## TennoGen Tau 现已推出\n\n> 发布于 2026-12-09 · 官方中文原文整理\n\n用全新的社区自制自定义装饰，以最炫酷的方式踏上前往 Tau 星系的旅程！**TennoGen Tau** 现已登陆所有平台。\n\n### 本期全新社区作品一览\n\n- **Voruna 尼欧外观**（由 Goosmo 设计）\n- **尼欧披饰**（由 Goosmo 设计）\n- **Nokko 干菇头盔**（由 edwino22 设计）\n- **巨刃伐木斧外观**（由 mizi 设计）\n- **赛克诺斯头环**（由 Vendrid 设计）\n\n### 主机平台商店组合包\n\n- **TennoGen Tau 组合包 #1**：Voruna 尼欧外观 + 尼欧披饰\n- **TennoGen Tau 星系组合包 #2**：Nokko 干菇头盔 + 巨刃伐木斧外观 + 赛克诺斯头环"
     },
     {
       "id": "6b19902ddfc7684ece023a25",
@@ -160,7 +199,10 @@
       "enTitle": "Kullervo Prime Access Available Now",
       "summary": "Kullervo Prime 及配套 Prime 武器与专属配件现已开放获取。",
       "url": "https://www.warframe.com/shop/prime/access",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b19902ddfc7684ece023a25.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b19902ddfc7684ece023a25.md",
+      "contentMd": "## Kullervo Prime Access 现已登场\n\n> 发布于 2026-12-09 · 官方中文原文整理\n\nKullervo 出身所蕴含的黄金般的希望，被他悲惨的命运无情地摧毁了。请恢复他的尊严，并引导他走向一个崭新而更美好的命运。\n\n### 本期 Prime 装备与配件清单\n\n- **Prime 战甲**：**Kullervo Prime**（更高基础属性与额外极性槽位）\n- **标志性 Prime 武器**：\n  - 主武器：**锐铁 Prime**\n  - 近战武器：**金璃剑 Prime**\n- **专属 Prime 配件**：\n  - **橄榄枝 Prime** 护甲套装（护肩 / 胸甲 / 腿甲）\n  - **罪偿 Prime 披饰**\n  - **90 天经验值加成** + **90 天资源数量加成**\n  - Kullervo Prime 浮印\n\n### 免费获取方式\n\n- 除购买 Prime Access 组合包外，所有 Prime 战甲与武器部件均可通过**游戏内获取并破开对应虚空遗物**免费铸造，或通过玩家间交易获取。"
     },
     {
       "id": "6b198a78941a851e7a0a80ed",
@@ -171,7 +213,10 @@
       "enTitle": "Reinforce your Arsenal with Tau Bundles",
       "summary": "多款《Tau》版本限定组合包现已上架商店。",
       "url": "https://www.warframe.com/news/tau-bundles-available-now",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b198a78941a851e7a0a80ed.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b198a78941a851e7a0a80ed.md",
+      "contentMd": "## Tau 组合包现已推出：强化你的军械库\n\n> 发布于 2026-12-09 · 官方中文原文整理\n\n从雨水湿滑的熔城街道到饱受战火蹂躏的佩里塔荒原，官方推出多款《Tau》主题组合包助力 Tenno 迎战新星系。\n\n### 1. Tau Brysko 组合包\n- **Brysko**（战甲）+ **Brysko 追猎人头盔**\n- **Brysko 奇美拉外观** + 奇美拉表情动作\n- **阴晴**（拳套近战武器）+ **雨行者披饰套装**\n- Brysko 的帽子（赠礼奖励）+ **275 白金**（真实货币组合包）\n\n### 2. Tau 军械库组合包\n- **达博姆**（Sentient 拐刃）+ **万噩**（Sentient 霰弹枪）\n- **莱卡猎犬外观**\n- 三眼小丑装饰 + 波陶牌桌装饰 + **200 白金**（真实货币组合包）\n\n### 3. Tau 完整组合包\n- 包含以上两款组合包全部内容 + **7 天经验值加成** + **475 白金**\n\n### 4. Koumei 缘障女组合包\n- **Koumei 缘障女**外观 + 奈利森长柄武器外观 + 玛拉布披饰 + 富沙美护甲套装"
     },
     {
       "id": "6b197eb3d37320856305f2bb",
@@ -182,7 +227,10 @@
       "enTitle": "Known Issues List",
       "summary": "官方持续追踪更新的《Tau》45.0 版本已知 Bug 与修复进度汇总帖。",
       "url": "https://forums.warframe.com/topic/1534579-known-issues-tau",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b197eb3d37320856305f2bb.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b197eb3d37320856305f2bb.md",
+      "contentMd": "## 《Tau》版本已知问题清单\n\n> 发布日期：2026-12-09 · 官方持续追踪汇总帖\n\nDigital Extremes 在《Warframe：Tau》（更新 45.0）上线后设立的官方已知问题追踪总帖，用于实时公布团队正在排查与等待代码热修的 Bug 清单。\n\n### 重点提示\n\n- 重大任务卡关、刷怪异常、MOD 性能问题（如「强固连结」「坚韧连结」）均会在该帖汇总并随每次热修划掉已解决项。\n- 需要确认当前遇到的异常是否已被官方收录，或希望提交复现日志，可点击下方「查看官方原文」访问原帖。"
     },
     {
       "id": "6b19834ae1768211ad0109cb",
@@ -191,9 +239,12 @@
       "tag": "官方公告",
       "title": "在《Warframe：Tau》中觉醒于一个新的星系",
       "enTitle": "Awaken To A New System In Warframe: Tau",
-      "summary": "踏入全新星系 Tau，探索环状城市 Fornax 与纷争卫星 Perita。",
+      "summary": "踏入全新星系 Tau，探索环形都市熔城与沙暴荒原佩里塔，全新战甲 Brysko 与武器现已登场。",
       "url": "https://www.warframe.com/tau",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b19834ae1768211ad0109cb.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b19834ae1768211ad0109cb.md",
+      "contentMd": "## 在《Warframe：Tau》中觉醒于一个新的星系\n\n> 发布于 2026-12-09 · 官方中文专题整理\n\n未知的行星、卫星与各类天体环绕着 **Tau 星系**的双日运行，共同构成了《Warframe》下一张全新星图。\n\n### 两大全新舞台\n\n- **熔城（Fornax）**：黑雨连绵的无法无天环形都市，地下犯罪网络贩运异星花。玩家可接取全新赏金（含「黑产」「作乱」等新模式）、调查《熔城线报》案件，或在终绽休息室打**波陶牌**。\n- **佩里塔（Perita）**：生态崩溃、沙暴肆虐的荒漠卫星，盘踞着相互争斗的达扎纳部落。提供沙暴生存、车队防御及远古科技刺杀等特色任务。\n\n### 第 67 款全新战甲：Brysko\n\n与阿尔布雷希特·英择谛合作的黑色侦探风战甲，技能亮点：\n- **死亡之牌**：投掷一连串动能波陶牌，造成高额**电击**伤害与异常状态。\n- **猎犬莱卡**：指挥忠犬莱卡围捕并牵引附近敌人，使受困敌人分摊彼此承受的伤害。\n- **血腥赌局**：降低初始伤害并将剩余伤害转化为持续**切割异常**，附带生命窃取与高额多重射击加成，击杀有概率清除切割异常。\n- **显赫左轮手枪「破核」**：致命一击生成超光速球，向周围敌人造成爆发 **Tau 伤害**与异常状态。\n\n### 全新伤害体系与武器\n\n- **三大全新复合伤害类型**：将 Tau 掉落的全新 MOD 与传统切割、穿刺、冲击组合，打造 **撕裂**、**穿骨** 与 **拘束** 伤害。\n- **万噩（Sentient 霰弹枪）**：命中为次要射击充能，发射追踪导弹齐射。\n- **达博姆（Sentient 巨型拐刃）**：滑行攻击发射能量球击倒敌人并施加 Tau 异常。"
     },
     {
       "id": "6b197bfa30673fec170879c8",
@@ -204,7 +255,10 @@
       "enTitle": "Tau Patch Notes",
       "summary": "《Warframe》第 45 号大型更新《Tau》PC 端完整改动、新内容与平衡性调整列表。",
       "url": "https://www.warframe.com/en/patch-notes/pc/45-0-0",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b197bfa30673fec170879c8.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b197bfa30673fec170879c8.md",
+      "contentMd": "## 《Tau》更新 45.0.0 完整更新日志（核心导览）\n\n> 发布日期：2026-12-09 · 主线大型更新（Mainline Update）\n\n《更新 45：Tau》是《Warframe》自《更新 44》以来的主线大型更新，正式开启除始源星系外的第二张完整星图。\n\n### 下载体积与剧透礼仪\n- **PC DirectX 11**：约 `4.37 GB`\n- **PC DirectX 12**：约 `4.95 GB`\n- 请尊重尚未通关剧情的 Tenno，尽量避免在公共频道剧透《Tau》系列任务内容。\n\n### 全新电影级主线任务：《Tau》\n- **前置要求**：完成此前全部主线任务，包括《Tau 序章》三章（Lua、Vessel、Eris Mortem），即可在资料库开启。\n- **流程时长**：约 **2 小时**（任务进行期间仍可随时访问其他常规游戏内容）。\n\n### 版本更新全目录一览\n\n- **全新星图 · Tau 星系**：\n  - **熔城（Fornax）**：三大中枢（终绽休息室 Lastbloom Lounge、Manifold 90-BF、Elder Rustgarden）、熔城联盟声望、《熔城线报》、黑雨机制、新阵营「熔城溺亡者」、赏金与波陶卡牌小游戏、刺杀 Boss（Jeldrin & Zoff）。\n  - **佩里塔（Perita）**：World-Seeder Oasis 中枢、Cleaving Glaive 集团、新阵营 Sump Dazannah、沙暴生存 / 车队防御 / 远古巨牙刺杀等全新节点。\n  - **Tau 钢铁之路** 与 **Tau 全能裂缝**。\n- **全新战甲与武器**：新战甲 **Brysko**、主武器霰弹枪 **万噩（Vondar）**、近战拳套 **阴晴（Rain & Shine）**、拐刃 **达博姆（Dabormu）**，以及 **Kullervo Prime Access**。\n- **战斗与配卡系统升级**：Tau 伤害扩展（**撕裂 / 穿骨 / 拘束**新复合伤害类型）、物理伤害（IPS）MOD 重制、全新 MOD / 赋能 / 战甲集团强化卡。\n- **其他新增**：TennoGen Tau、全新组合包、全新荣誉徽章、新音乐碎片与大量性能优化及 Bug 修复。\n\n> 完整英文逐条数值变更与细项清单约 11 万字符，可点击下方「查看官方原文」查阅官网完整补丁日志。"
     },
     {
       "id": "6b17155f6637cead0a037ac2",
@@ -215,7 +269,10 @@
       "enTitle": "Submit Your Dojo to the Winter 2027 Showcase!",
       "summary": "氏族建筑师现可前往官方论坛提交道场作品参与 2027 冬季道场精选展示。",
       "url": "https://forums.warframe.com/topic/1533385-dojo-showcase-winter-2027/",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/6b17155f6637cead0a037ac2.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b17155f6637cead0a037ac2.md",
+      "contentMd": "## 2027 冬季道场展示大赛作品征集开启！\n\n> 发布日期：2026-12-07 · 官方社区活动\n\nDigital Extremes 开启 **2027 冬季道场展示大赛（Winter 2027 Featured Dojo Contest）** 作品征集！\n\n### 参与须知\n\n- 各氏族的道场建筑师可前往官方论坛活动贴提交自己氏族的精选道场截图或视频展示。\n- 获选氏族的道场将登上星图**精选道场**展示位，供全服 Tenno 参观游览，并获得氏族奖杯与奖励。\n- 具体投稿截止日期、参赛分级规则与格式要求请查看官方论坛活动原帖。"
     },
     {
       "id": "6b12ecf14cfb20a8b10dd537",
@@ -226,7 +283,10 @@
       "enTitle": "Live Now: Merch Winter Sale 2026",
       "summary": "Warframe 官方周边商城冬季清仓促销活动进行中。",
       "url": "https://store.warframe.com/collections/clearance",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6b12ecf14cfb20a8b10dd537.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b12ecf14cfb20a8b10dd537.md",
+      "contentMd": "## 现已开启：2026 周边商品冬季促销\n\n> 发布于 2026-12-04 · Warframe 官方周边商城\n\nWarframe 官方周边商城开启 **2026 冬季清仓促销活动**，多款往期周边服饰、手办与收藏品参与限时折扣。\n\n- 详细折扣商品列表与国际直邮说明请点击下方「查看官方原文」前往官方商城清仓专区查看。"
     },
     {
       "id": "6ab3f04d2602002ae303917e",
@@ -237,7 +297,10 @@
       "enTitle": "",
       "summary": "Warframe 正式支持普通话游戏内语音选项。",
       "url": "https://www.warframe.com/news/6fcb8620c0a244826d446f401e8fe9b6",
-      "translationSource": "official-zh"
+      "translationSource": "official-zh",
+      "articlePath": "news/articles/6ab3f04d2602002ae303917e.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6ab3f04d2602002ae303917e.md",
+      "contentMd": "## 普通话音频语言现已上线\n\n> 发布于 2026-09-23 · 官方中文原文整理\n\n现在在 Steam 游玩的 Tenno 玩家可以直接选择**简体中文（普通话）**作为《Warframe》游戏内语音选项！官方共录制了数千句由中国配音演员演绎的角色对话，并同步更新了配套的中文（普通话）音频字幕。\n\n### 如何在启动器切换普通话语音\n\n1. 打开《Warframe》启动器，点击右上角的**齿轮图标 ⚙️** 打开设置。\n2. 在设置窗口左下角找到**音频语言**下拉菜单，选择 **简体中文（普通话）**。\n3. 点击右下角「**确定**」，等待启动器下载对应语音包。\n4. 下载完成后点击开始游戏即可体验普通话配音。"
     },
     {
       "id": "69eb8206573bbe03e7010425",
@@ -248,7 +311,10 @@
       "enTitle": "Official Community Updates Page!",
       "summary": "Digital Extremes 官方社区公告与活动日程集中入口。",
       "url": "https://wrfr.me/48p5oWC",
-      "translationSource": "solrelay-zh"
+      "translationSource": "solrelay-zh",
+      "articlePath": "news/articles/69eb8206573bbe03e7010425.md",
+      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/69eb8206573bbe03e7010425.md",
+      "contentMd": "## 官方社区更新汇总页\n\n> 发布日期：2026-04-24 · 官方长期入口\n\nDigital Extremes 官方维护的社区更新总入口页面，汇总近期版本路线图、开发者直播（Devstream）时间表、社区活动与跨平台重要公告。\n\n- 点击下方「查看官方原文」即可直达官方社区更新汇总页。"
     }
   ]
 }

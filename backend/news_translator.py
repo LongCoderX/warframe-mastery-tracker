@@ -10,6 +10,8 @@ from pathlib import Path
 from .baro_helpers import date_iso, date_ms
 
 DEFAULT_TRANSLATIONS_PATH = Path(__file__).resolve().parent.parent / "news" / "translations.json"
+DEFAULT_ARTICLES_DIR = Path(__file__).resolve().parent.parent / "news" / "articles"
+REPO_SLUG = "LongCoderX/warframe-mastery-tracker"
 
 MONTH_ZH = {
     "january": "1 月", "february": "2 月", "march": "3 月", "april": "4 月",
@@ -37,6 +39,8 @@ TERM_REPLACEMENTS = (
     ("Steel Path", "钢铁之路"),
     ("Baro Ki'Teer", "虚空商人 Baro Ki'Teer"),
     ("Workaround", "临时解决方案"),
+    ("Fornax", "熔城"),
+    ("Perita", "佩里塔"),
     ("Dojo", "道场"),
     ("Alert", "警报"),
     ("Quest", "系列任务"),
@@ -148,8 +152,25 @@ def translate_en_title(en_title: str) -> str:
 
 
 class NewsTranslator:
-    def __init__(self, translations_path: Path | str | None = None) -> None:
+    def __init__(
+        self,
+        translations_path: Path | str | None = None,
+        articles_dir: Path | str | None = None,
+    ) -> None:
         self._path = Path(translations_path) if translations_path else DEFAULT_TRANSLATIONS_PATH
+        self._articles_dir = Path(articles_dir) if articles_dir else DEFAULT_ARTICLES_DIR
+
+    def load_article_md(self, oid: str) -> str:
+        safe_id = re.sub(r"[^A-Za-z0-9_-]", "", str(oid or ""))
+        if not safe_id:
+            return ""
+        path = self._articles_dir / f"{safe_id}.md"
+        try:
+            if path.is_file():
+                return path.read_text(encoding="utf-8").strip()
+        except Exception:
+            pass
+        return ""
 
     def load_overrides(self) -> dict[str, dict]:
         try:
@@ -216,6 +237,12 @@ class NewsTranslator:
 
             published_at = date_iso(entry.get("Date"))
             date_str = published_at[:10] if published_at else ""
+            safe_id = re.sub(r"[^A-Za-z0-9_-]", "", oid)
+            content_md = self.load_article_md(safe_id)
+            article_rel = f"news/articles/{safe_id}.md" if content_md else ""
+            github_article_url = (
+                f"https://github.com/{REPO_SLUG}/blob/main/{article_rel}" if article_rel else ""
+            )
 
             items.append({
                 "id": oid,
@@ -227,6 +254,9 @@ class NewsTranslator:
                 "summary": summary,
                 "url": url,
                 "translationSource": source,
+                "articlePath": article_rel,
+                "githubArticleUrl": github_article_url,
+                "contentMd": content_md,
                 "_ts": ts_ms,
             })
 

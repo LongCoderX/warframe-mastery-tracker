@@ -10,7 +10,7 @@ const NEWS_RAW_URL = 'https://raw.githubusercontent.com/LongCoderX/warframe-mast
 const NEWS_SRC_LABEL = { 'official-zh': '官方中文', 'solrelay-zh': '站内中译', 'auto-zh': '自动中译' };
 
 export function createFrontpageView({
-  rootEl, worldState, mastery, market, quests, weekly, news, assets, utils, onNavigate, onOpenItem,
+  rootEl, worldState, mastery, market, quests, weekly, news, assets, utils, onNavigate, onOpenItem, onOpenArticle,
 }) {
   const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
   let active3dId = '';
@@ -76,9 +76,13 @@ export function createFrontpageView({
             <span class="news-archive-row__date">${escapeHtml(item.date || '')}</span>
           </div>
           <div class="news-archive-row__body">
-            ${href
-              ? `<a class="news-archive-row__title" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)} ↗</a>`
-              : `<strong class="news-archive-row__title">${escapeHtml(item.title)}</strong>`}
+            <div class="news-archive-row__head">
+              <button type="button" class="news-archive-row__title" data-open-news="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button>
+              <div class="news-archive-row__actions">
+                <button type="button" class="btn btn-sm btn-amber" data-open-news="${escapeHtml(item.id)}">站内阅读</button>
+                ${href ? `<a class="btn btn-sm" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">原文 ↗</a>` : ''}
+              </div>
+            </div>
             ${item.summary ? `<p class="news-archive-row__sum">${escapeHtml(item.summary)}</p>` : ''}
             ${item.enTitle && item.enTitle !== item.title ? `<div class="news-archive-row__en">${escapeHtml(item.enTitle)}</div>` : ''}
           </div>
@@ -127,18 +131,16 @@ export function createFrontpageView({
     const spotlights = assets.getFeaturedItems().map((fi) => ({ fi, matched: findItem(fi.name) })).filter((x) => x.matched).slice(0, 4);
 
     const hlHtml = subNews.map((item) => {
-      const href = safeUrl(item.url);
       const srcTag = item.translationSource === 'solrelay-zh' || item.translationSource === 'auto-zh' ? ' · 站内中译' : '';
-      const inner = `
-        <div class="hero-hl__meta">
-          <span>${escapeHtml(item.tag || '官方公告')}${srcTag}</span>
-          <span>${escapeHtml(item.date || '')}</span>
-        </div>
-        <strong>${escapeHtml(item.title)}</strong>
-        <span class="hero-hl__more">${escapeHtml(item.summary || '阅读官方公告')} ↗</span>`;
-      return href
-        ? `<a class="hero-hl" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
-        : `<div class="hero-hl">${inner}</div>`;
+      return `
+        <button type="button" class="hero-hl" data-open-news="${escapeHtml(item.id)}">
+          <div class="hero-hl__meta">
+            <span>${escapeHtml(item.tag || '官方公告')}${srcTag}</span>
+            <span>${escapeHtml(item.date || '')}</span>
+          </div>
+          <strong>${escapeHtml(item.title)}</strong>
+          <span class="hero-hl__more">${escapeHtml(item.summary || '点击站内阅读全文')}</span>
+        </button>`;
     }).join('');
 
     const cyclesHtml = WORLD_ROWS.map(([key, icon, sub]) => {
@@ -198,9 +200,10 @@ export function createFrontpageView({
               <div class="hero-story__scrim"></div>
               <div class="hero-story__content">
                 <span class="hero-kicker">${escapeHtml(leadNews.tag || '官方公告')}${leadNews.date ? ` · ${escapeHtml(leadNews.date)}` : ''}</span>
-                <h2 class="hero-title"><a class="hero-title-link" href="${escapeHtml(leadNewsHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(leadNews.title)} ↗</a></h2>
+                <h2 class="hero-title"><button type="button" class="hero-title-link" data-open-news="${escapeHtml(leadNews.id || '')}">${escapeHtml(leadNews.title)}</button></h2>
                 <p class="hero-summary">
-                  <span>${escapeHtml(leadNews.summary || '同步自 Warframe 官方公告频道，点击标题或下方动态直达官方原文。')}</span>
+                  <span>${escapeHtml(leadNews.summary || '同步自 Warframe 官方公告频道，点击即可在本站直接阅读中文全文。')}</span>
+                  <button type="button" class="hero-action-btn" data-open-news="${escapeHtml(leadNews.id || '')}">阅读全文</button>
                   <button type="button" class="hero-action-btn" data-toggle-news-archive>${newsArchiveOpen ? '收起公告归档 ▴' : `全部官方公告 (${officialNews.length}) ▾`}</button>
                   <a class="hero-all-link" href="${NEWS_GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub 开源中译 ↗</a>
                 </p>
@@ -278,6 +281,8 @@ export function createFrontpageView({
       if (g) { onNavigate?.(g.dataset.goto, { subtab: g.dataset.subtab }); return; }
       const o = e.target.closest('[data-open-item]');
       if (o?.dataset.openItem) { onOpenItem?.(o.dataset.openItem); return; }
+      const n = e.target.closest('[data-open-news]');
+      if (n?.dataset.openNews) { onOpenArticle?.(n.dataset.openNews); return; }
       const tab = e.target.closest('[data-curio-id]');
       if (tab) { active3dId = tab.dataset.curioId; const b = rootEl.querySelector('#frontpage-curio-box'); if (b) b.innerHTML = renderCurioBox(); return; }
       if (e.target.closest('[data-curio-toggle]')) { curioMode = curioMode === 'preview' ? 'blueprint' : 'preview'; const b = rootEl.querySelector('#frontpage-curio-box'); if (b) b.innerHTML = renderCurioBox(); return; }

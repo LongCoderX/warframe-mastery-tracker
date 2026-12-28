@@ -1680,9 +1680,10 @@
     }
     const cachedWorld = storage.get("worldState.last", null);
     const embeddedNews = Array.isArray(embedded?.news?.items) ? embedded.news.items : [];
+    const cachedNewsHasDocs = Array.isArray(cachedWorld?.news) && cachedWorld.news.length > 0 && cachedWorld.news.some((it) => Boolean(it?.contentMd));
     const seededWorld = cachedWorld ? {
       ...cachedWorld,
-      news: Array.isArray(cachedWorld.news) && cachedWorld.news.length ? cachedWorld.news : embeddedNews
+      news: cachedNewsHasDocs ? cachedWorld.news : embeddedNews.length ? embeddedNews : cachedWorld.news || []
     } : embeddedNews.length ? { news: embeddedNews } : null;
     const initialWorld = await worldState.getSnapshot(seededWorld);
     async function refreshAll({ force = false } = {}) {
@@ -2064,7 +2065,8 @@
     assets,
     utils,
     onNavigate,
-    onRefresh
+    onRefresh,
+    onOpenArticle
   }) {
     const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
     let activeChannel = "frontpage";
@@ -2103,8 +2105,7 @@
       }).join('<span class="ticker-sep" aria-hidden="true">·</span>');
       const goldLabel = goldTier?.refPrice != null ? `金垃圾参考 ${escapeHtml(formatNumber(goldTier.refPrice, 2))}p${rate ? ` (${escapeHtml(formatNumber(rate, 2))} 币/p)` : ""}` : "金垃圾行情待同步";
       const topNews = officialNews[0];
-      const topNewsHref = safeUrl(topNews?.url);
-      const newsChip = topNews && topNewsHref ? `<a class="ticker-chip ticker-link" href="${escapeHtml(topNewsHref)}" target="_blank" rel="noopener noreferrer"><strong>官方公告</strong> <span>${escapeHtml(topNews.title)} ↗</span></a>` : "";
+      const newsChip = topNews?.id ? `<button type="button" class="ticker-chip ticker-link ticker-link-btn" data-open-news="${escapeHtml(topNews.id)}"><strong>官方公告</strong> <span>${escapeHtml(topNews.title)} · 站内阅读</span></button>` : "";
       return `
       <div class="ticker-group">
         ${cycleHtml}
@@ -2163,6 +2164,11 @@
       </div>
     `;
     }
+    tickerEl.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-open-news]");
+      if (btn?.dataset.openNews)
+        onOpenArticle?.(btn.dataset.openNews);
+    });
     mastheadEl.addEventListener("click", (event) => {
       const refreshBtn = event.target.closest('[data-action="refresh"]');
       if (refreshBtn) {
@@ -2250,7 +2256,8 @@
     assets,
     utils,
     onNavigate,
-    onOpenItem
+    onOpenItem,
+    onOpenArticle
   }) {
     const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
     let active3dId = "";
@@ -2310,7 +2317,13 @@
             <span class="news-archive-row__date">${escapeHtml(item.date || "")}</span>
           </div>
           <div class="news-archive-row__body">
-            ${href ? `<a class="news-archive-row__title" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)} ↗</a>` : `<strong class="news-archive-row__title">${escapeHtml(item.title)}</strong>`}
+            <div class="news-archive-row__head">
+              <button type="button" class="news-archive-row__title" data-open-news="${escapeHtml(item.id)}">${escapeHtml(item.title)}</button>
+              <div class="news-archive-row__actions">
+                <button type="button" class="btn btn-sm btn-amber" data-open-news="${escapeHtml(item.id)}">站内阅读</button>
+                ${href ? `<a class="btn btn-sm" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">原文 ↗</a>` : ""}
+              </div>
+            </div>
             ${item.summary ? `<p class="news-archive-row__sum">${escapeHtml(item.summary)}</p>` : ""}
             ${item.enTitle && item.enTitle !== item.title ? `<div class="news-archive-row__en">${escapeHtml(item.enTitle)}</div>` : ""}
           </div>
@@ -2355,16 +2368,16 @@
       const buildItem = findItem(leadBuild?.frame);
       const spotlights = assets.getFeaturedItems().map((fi) => ({ fi, matched: findItem(fi.name) })).filter((x) => x.matched).slice(0, 4);
       const hlHtml = subNews.map((item) => {
-        const href = safeUrl(item.url);
         const srcTag = item.translationSource === "solrelay-zh" || item.translationSource === "auto-zh" ? " · 站内中译" : "";
-        const inner = `
-        <div class="hero-hl__meta">
-          <span>${escapeHtml(item.tag || "官方公告")}${srcTag}</span>
-          <span>${escapeHtml(item.date || "")}</span>
-        </div>
-        <strong>${escapeHtml(item.title)}</strong>
-        <span class="hero-hl__more">${escapeHtml(item.summary || "阅读官方公告")} ↗</span>`;
-        return href ? `<a class="hero-hl" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<div class="hero-hl">${inner}</div>`;
+        return `
+        <button type="button" class="hero-hl" data-open-news="${escapeHtml(item.id)}">
+          <div class="hero-hl__meta">
+            <span>${escapeHtml(item.tag || "官方公告")}${srcTag}</span>
+            <span>${escapeHtml(item.date || "")}</span>
+          </div>
+          <strong>${escapeHtml(item.title)}</strong>
+          <span class="hero-hl__more">${escapeHtml(item.summary || "点击站内阅读全文")}</span>
+        </button>`;
       }).join("");
       const cyclesHtml = WORLD_ROWS.map(([key, icon, sub]) => {
         const c = cycles[key];
@@ -2413,9 +2426,10 @@
               <div class="hero-story__scrim"></div>
               <div class="hero-story__content">
                 <span class="hero-kicker">${escapeHtml(leadNews.tag || "官方公告")}${leadNews.date ? ` · ${escapeHtml(leadNews.date)}` : ""}</span>
-                <h2 class="hero-title"><a class="hero-title-link" href="${escapeHtml(leadNewsHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(leadNews.title)} ↗</a></h2>
+                <h2 class="hero-title"><button type="button" class="hero-title-link" data-open-news="${escapeHtml(leadNews.id || "")}">${escapeHtml(leadNews.title)}</button></h2>
                 <p class="hero-summary">
-                  <span>${escapeHtml(leadNews.summary || "同步自 Warframe 官方公告频道，点击标题或下方动态直达官方原文。")}</span>
+                  <span>${escapeHtml(leadNews.summary || "同步自 Warframe 官方公告频道，点击即可在本站直接阅读中文全文。")}</span>
+                  <button type="button" class="hero-action-btn" data-open-news="${escapeHtml(leadNews.id || "")}">阅读全文</button>
                   <button type="button" class="hero-action-btn" data-toggle-news-archive>${newsArchiveOpen ? "收起公告归档 ▴" : `全部官方公告 (${officialNews.length}) ▾`}</button>
                   <a class="hero-all-link" href="${NEWS_GITHUB_URL}" target="_blank" rel="noopener noreferrer">GitHub 开源中译 ↗</a>
                 </p>
@@ -2497,6 +2511,11 @@
         const o = e.target.closest("[data-open-item]");
         if (o?.dataset.openItem) {
           onOpenItem?.(o.dataset.openItem);
+          return;
+        }
+        const n = e.target.closest("[data-open-news]");
+        if (n?.dataset.openNews) {
+          onOpenArticle?.(n.dataset.openNews);
           return;
         }
         const tab = e.target.closest("[data-curio-id]");
@@ -3408,6 +3427,195 @@
     return { open, close };
   }
 
+  // src/views/articleReaderView.js
+  var SRC_LABEL = {
+    "official-zh": "官方中文原文",
+    "solrelay-zh": "站内中文译文",
+    "auto-zh": "自动中文译文"
+  };
+  function formatInline(raw, escapeHtml, safeUrl) {
+    let text = escapeHtml(raw);
+    text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
+    text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, label, rawHref) => {
+      const clean = safeUrl(rawHref);
+      return clean ? `<a href="${escapeHtml(clean)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : label;
+    });
+    return text;
+  }
+  function renderSafeMarkdown(md, { escapeHtml, safeUrl, skipFirstH2 = false } = {}) {
+    const lines = String(md || "").replace(/\r\n/g, `
+`).split(`
+`);
+    const out = [];
+    let inUl = false;
+    let inOl = false;
+    let skippedH2 = false;
+    const closeLists = () => {
+      if (inUl) {
+        out.push("</ul>");
+        inUl = false;
+      }
+      if (inOl) {
+        out.push("</ol>");
+        inOl = false;
+      }
+    };
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        closeLists();
+        continue;
+      }
+      if (/^---+$/.test(line)) {
+        closeLists();
+        out.push("<hr>");
+        continue;
+      }
+      if (line.startsWith("#### ")) {
+        closeLists();
+        out.push(`<h5>${formatInline(line.slice(5), escapeHtml, safeUrl)}</h5>`);
+        continue;
+      }
+      if (line.startsWith("### ")) {
+        closeLists();
+        out.push(`<h4>${formatInline(line.slice(4), escapeHtml, safeUrl)}</h4>`);
+        continue;
+      }
+      if (line.startsWith("## ")) {
+        closeLists();
+        if (skipFirstH2 && !skippedH2) {
+          skippedH2 = true;
+          continue;
+        }
+        out.push(`<h3>${formatInline(line.slice(3), escapeHtml, safeUrl)}</h3>`);
+        continue;
+      }
+      if (line.startsWith("> ")) {
+        closeLists();
+        out.push(`<blockquote>${formatInline(line.slice(2), escapeHtml, safeUrl)}</blockquote>`);
+        continue;
+      }
+      if (/^[-*]\s+/.test(line)) {
+        if (inOl) {
+          out.push("</ol>");
+          inOl = false;
+        }
+        if (!inUl) {
+          out.push("<ul>");
+          inUl = true;
+        }
+        out.push(`<li>${formatInline(line.replace(/^[-*]\s+/, ""), escapeHtml, safeUrl)}</li>`);
+        continue;
+      }
+      if (/^\d+\.\s+/.test(line)) {
+        if (inUl) {
+          out.push("</ul>");
+          inUl = false;
+        }
+        if (!inOl) {
+          out.push("<ol>");
+          inOl = true;
+        }
+        out.push(`<li>${formatInline(line.replace(/^\d+\.\s+/, ""), escapeHtml, safeUrl)}</li>`);
+        continue;
+      }
+      closeLists();
+      out.push(`<p>${formatInline(line, escapeHtml, safeUrl)}</p>`);
+    }
+    closeLists();
+    return out.join(`
+`);
+  }
+  function createArticleReaderView({ rootEl, utils }) {
+    const { escapeHtml, safeUrl } = utils;
+    let currentList = [];
+    let currentIndex = -1;
+    function close() {
+      currentIndex = -1;
+      rootEl.classList.remove("is-open");
+      rootEl.setAttribute("aria-hidden", "true");
+    }
+    function renderCurrent() {
+      const item = currentList[currentIndex];
+      if (!item) {
+        close();
+        return;
+      }
+      const officialHref = safeUrl(item.url);
+      const githubHref = safeUrl(item.githubArticleUrl);
+      const srcLabel = SRC_LABEL[item.translationSource] || "中文译文";
+      const bodyHtml = item.contentMd ? renderSafeMarkdown(item.contentMd, { escapeHtml, safeUrl, skipFirstH2: true }) : `<p>${escapeHtml(item.summary || "暂无正文内容，请点击下方按钮查看官方原文。")}</p>`;
+      const hasPrev = currentIndex > 0;
+      const hasNext = currentIndex < currentList.length - 1;
+      rootEl.innerHTML = `
+      <div class="reader-backdrop" data-reader-close></div>
+      <article class="reader-sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(item.title)}">
+        <header class="reader-head">
+          <div class="reader-head__main">
+            <div class="reader-badges">
+              <span class="tag-pill tag-pill--amber">${escapeHtml(item.tag || "官方公告")}</span>
+              <span class="tag-pill tag-pill--olive">${escapeHtml(srcLabel)}</span>
+              ${item.date ? `<span class="reader-date">${escapeHtml(item.date)}</span>` : ""}
+            </div>
+            <h2 class="reader-title">${escapeHtml(item.title)}</h2>
+            ${item.enTitle && item.enTitle !== item.title ? `<p class="reader-en">${escapeHtml(item.enTitle)}</p>` : ""}
+          </div>
+          <button type="button" class="btn btn-sm" data-reader-close aria-label="关闭文章阅读器">✕</button>
+        </header>
+        <div class="reader-body">
+          ${bodyHtml}
+        </div>
+        <footer class="reader-foot">
+          <div class="pill-group">
+            <button type="button" class="btn btn-sm" data-reader-step="-1" ${hasPrev ? "" : "disabled"}>← 上一篇</button>
+            <button type="button" class="btn btn-sm" data-reader-step="1" ${hasNext ? "" : "disabled"}>下一篇 →</button>
+          </div>
+          <div class="pill-group">
+            ${githubHref ? `<a class="btn btn-sm" href="${escapeHtml(githubHref)}" target="_blank" rel="noopener noreferrer">GitHub 原档 (.md) ↗</a>` : ""}
+            ${officialHref ? `<a class="btn btn-sm btn-amber" href="${escapeHtml(officialHref)}" target="_blank" rel="noopener noreferrer">官方原文 ↗</a>` : ""}
+          </div>
+        </footer>
+      </article>
+    `;
+      rootEl.classList.add("is-open");
+      rootEl.setAttribute("aria-hidden", "false");
+      const bodyEl = rootEl.querySelector(".reader-body");
+      if (bodyEl)
+        bodyEl.scrollTop = 0;
+    }
+    function open(articleId, newsList = []) {
+      if (Array.isArray(newsList) && newsList.length) {
+        currentList = newsList;
+      }
+      const idx = currentList.findIndex((it) => it?.id === articleId);
+      if (idx < 0)
+        return false;
+      currentIndex = idx;
+      renderCurrent();
+      return true;
+    }
+    rootEl.addEventListener("click", (event) => {
+      if (event.target.closest("[data-reader-close]")) {
+        close();
+        return;
+      }
+      const stepBtn = event.target.closest("[data-reader-step]");
+      if (stepBtn && !stepBtn.disabled) {
+        const next = currentIndex + Number(stepBtn.dataset.readerStep || 0);
+        if (next >= 0 && next < currentList.length) {
+          currentIndex = next;
+          renderCurrent();
+        }
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && currentIndex >= 0)
+        close();
+    });
+    return { open, close };
+  }
+
   // src/main.js
   var VALID_CHANNELS = new Set(["frontpage", "bounties", "arsenal", "market", "quests", "weekly"]);
   function readHashChannel() {
@@ -3419,6 +3627,7 @@
     const mastheadEl = document.getElementById("masthead");
     const viewRoot = document.getElementById("view-root");
     const drawerEl = document.getElementById("detail-drawer");
+    const readerEl = document.getElementById("article-reader");
     let container;
     try {
       container = await createAppContainer({ basePath: "./" });
@@ -3443,6 +3652,14 @@
           arsenalView.render();
       }
     });
+    const readerView = createArticleReaderView({
+      rootEl: readerEl,
+      utils: container.utils
+    });
+    const openArticle = (articleId) => {
+      const list = lastSnapshot?.worldState?.news || [];
+      readerView.open(articleId, list);
+    };
     const headerView = createHeaderTickerView({
       tickerEl,
       mastheadEl,
@@ -3452,7 +3669,8 @@
       assets: container.assets,
       utils: container.utils,
       onNavigate: (channel, opts) => navigate(channel, opts),
-      onRefresh: () => handleRefresh()
+      onRefresh: () => handleRefresh(),
+      onOpenArticle: openArticle
     });
     const frontpageView = createFrontpageView({
       rootEl: viewRoot,
@@ -3465,7 +3683,8 @@
       assets: container.assets,
       utils: container.utils,
       onNavigate: (channel, opts) => navigate(channel, opts),
-      onOpenItem: (itemId) => drawerView.open(itemId)
+      onOpenItem: (itemId) => drawerView.open(itemId),
+      onOpenArticle: openArticle
     });
     const arsenalView = createArsenalView({
       rootEl: viewRoot,

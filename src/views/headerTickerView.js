@@ -51,6 +51,7 @@ export function createHeaderTickerView({
   utils,
   onNavigate,
   onRefresh,
+  onOpenArticle,
 }) {
   const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
   let activeChannel = 'frontpage';
@@ -96,9 +97,8 @@ export function createHeaderTickerView({
       : '金垃圾行情待同步';
 
     const topNews = officialNews[0];
-    const topNewsHref = safeUrl(topNews?.url);
-    const newsChip = topNews && topNewsHref
-      ? `<a class="ticker-chip ticker-link" href="${escapeHtml(topNewsHref)}" target="_blank" rel="noopener noreferrer"><strong>官方公告</strong> <span>${escapeHtml(topNews.title)} ↗</span></a>`
+    const newsChip = topNews?.id
+      ? `<button type="button" class="ticker-chip ticker-link ticker-link-btn" data-open-news="${escapeHtml(topNews.id)}"><strong>官方公告</strong> <span>${escapeHtml(topNews.title)} · 站内阅读</span></button>`
       : '';
 
     return `
@@ -163,6 +163,11 @@ export function createHeaderTickerView({
       </div>
     `;
   }
+
+  tickerEl.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-open-news]');
+    if (btn?.dataset.openNews) onOpenArticle?.(btn.dataset.openNews);
+  });
 
   mastheadEl.addEventListener('click', (event) => {
     const refreshBtn = event.target.closest('[data-action="refresh"]');

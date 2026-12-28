@@ -36,7 +36,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add news/official-zh.json news/README.md market/news.json
+          git add news/official-zh.json news/README.md news/articles/ market/news.json
           if git diff --cached --quiet; then
             echo "官方公告无变化，不提交"
             exit 0

@@ -6,6 +6,7 @@ import { createArsenalView } from './views/arsenalView.js';
 import { createMarketView } from './views/marketView.js';
 import { createQuestWeeklyView } from './views/questWeeklyView.js';
 import { createDetailDrawerView } from './views/detailDrawerView.js';
+import { createArticleReaderView } from './views/articleReaderView.js';
 
 const VALID_CHANNELS = new Set(['frontpage', 'bounties', 'arsenal', 'market', 'quests', 'weekly']);
 
@@ -19,6 +20,7 @@ async function bootstrap() {
   const mastheadEl = document.getElementById('masthead');
   const viewRoot = document.getElementById('view-root');
   const drawerEl = document.getElementById('detail-drawer');
+  const readerEl = document.getElementById('article-reader');
 
   let container;
   try {
@@ -46,6 +48,16 @@ async function bootstrap() {
     },
   });
 
+  const readerView = createArticleReaderView({
+    rootEl: readerEl,
+    utils: container.utils,
+  });
+
+  const openArticle = (articleId) => {
+    const list = lastSnapshot?.worldState?.news || [];
+    readerView.open(articleId, list);
+  };
+
   const headerView = createHeaderTickerView({
     tickerEl,
     mastheadEl,
@@ -56,6 +68,7 @@ async function bootstrap() {
     utils: container.utils,
     onNavigate: (channel, opts) => navigate(channel, opts),
     onRefresh: () => handleRefresh(),
+    onOpenArticle: openArticle,
   });
 
   const frontpageView = createFrontpageView({
@@ -70,6 +83,7 @@ async function bootstrap() {
     utils: container.utils,
     onNavigate: (channel, opts) => navigate(channel, opts),
     onOpenItem: (itemId) => drawerView.open(itemId),
+    onOpenArticle: openArticle,
   });
 
   const arsenalView = createArsenalView({

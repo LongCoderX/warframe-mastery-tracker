@@ -64,10 +64,44 @@ def render_markdown(payload: dict) -> str:
         en_title = str(it.get("enTitle") or "—").replace("|", "\\|")
         url = it.get("url") or ""
         src = SOURCE_LABEL.get(it.get("translationSource"), "中译")
-        cell = f"**[{title}]({url})**" + (f"<br>{summary}" if summary else "")
+        cell = f"**{title}**"
+        links = []
+        if it.get("articlePath"):
+            links.append(f"[中文全文](./articles/{it['id']}.md)")
+        if url:
+            links.append(f"[官方原文]({url})")
+        if links:
+            cell += " · " + " / ".join(links)
+        if summary:
+            cell += f"<br>{summary}"
         lines.append(f"| {date} | `{tag}` | {cell} | {en_title} | {src} |")
     lines.append("")
     return "\n".join(lines)
+
+
+def ensure_article_files(items: list[dict]) -> None:
+    articles_dir = ROOT / "news" / "articles"
+    articles_dir.mkdir(parents=True, exist_ok=True)
+    for item in items:
+        oid = item.get("id") or ""
+        if not oid or item.get("contentMd"):
+            continue
+        path = articles_dir / f"{oid}.md"
+        if not path.is_file():
+            en_line = f"- **原文标题**：{item['enTitle']}\n" if item.get("enTitle") else ""
+            summary = item.get("summary") or "本条公告由自动化任务从 Warframe 官方世界状态同步生成，欢迎在 GitHub 提交 PR 补充完整中文全文。"
+            stub = (
+                f"## {item['title']}\n\n"
+                f"> 发布日期：{item.get('date') or '—'} · 分类：{item.get('tag') or '官方公告'}\n\n"
+                f"{summary}\n\n"
+                f"### 原文信息\n\n"
+                f"{en_line}"
+                f"- **官方链接**：[{item['url']}]({item['url']})\n"
+            )
+            write_atomic(path, stub)
+            item["contentMd"] = stub.strip()
+            item["articlePath"] = f"news/articles/{oid}.md"
+            item["githubArticleUrl"] = f"https://github.com/{REPO_SLUG}/blob/main/news/articles/{oid}.md"
 
 
 def build_feed(*, force: bool = True) -> dict:
@@ -76,6 +110,7 @@ def build_feed(*, force: bool = True) -> dict:
     items = ws.get("news") or []
     if not items:
         raise RuntimeError("未获取到任何官方公告数据")
+    ensure_article_files(items)
 
     payload = {
         "schemaVersion": 1,

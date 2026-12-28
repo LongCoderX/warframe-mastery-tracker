@@ -109,10 +109,13 @@ export async function createAppContainer(options = {}) {
 
   const cachedWorld = storage.get('worldState.last', null);
   const embeddedNews = Array.isArray(embedded?.news?.items) ? embedded.news.items : [];
+  const cachedNewsHasDocs = Array.isArray(cachedWorld?.news)
+    && cachedWorld.news.length > 0
+    && cachedWorld.news.some((it) => Boolean(it?.contentMd));
   const seededWorld = cachedWorld
     ? {
         ...cachedWorld,
-        news: Array.isArray(cachedWorld.news) && cachedWorld.news.length ? cachedWorld.news : embeddedNews,
+        news: cachedNewsHasDocs ? cachedWorld.news : (embeddedNews.length ? embeddedNews : cachedWorld.news || []),
       }
     : (embeddedNews.length ? { news: embeddedNews } : null);
   const initialWorld = await worldState.getSnapshot(seededWorld);
