@@ -362,6 +362,22 @@
       }
       return null;
     }
+    async loadWeeklyBrief() {
+      const isFile = this.win?.location?.protocol === "file:";
+      if (!isFile) {
+        const data = await this._firstJson("weeklyBrief", [
+          [`${this.basePath}market/weekly-brief.json`, "static"]
+        ]);
+        if (data)
+          return data;
+      }
+      const embedded = this._embedded("weeklyBrief");
+      if (embedded) {
+        this.sources.weeklyBrief = "embedded";
+        return embedded;
+      }
+      return null;
+    }
     async loadWorldState() {
       if (this.win?.location?.protocol === "file:") {
         this.sources.worldstate = "offline";
@@ -393,15 +409,16 @@
     }
     async refreshAll({ force = false } = {}) {
       const data = this.getStaticData();
-      const [junk, baro, bounties, worldState, officialNews, assets] = await Promise.all([
+      const [junk, baro, bounties, worldState, officialNews, weeklyBrief, assets] = await Promise.all([
         this.loadMarketJunk({ refresh: force }),
         this.loadMarketBaro({ refresh: force }),
         this.loadBounties({ refresh: force }),
         this.loadWorldState(),
         this.loadOfficialNews(),
+        this.loadWeeklyBrief(),
         this.loadAssetConfigs()
       ]);
-      return { data, junk, baro, bounties, worldState, officialNews, assets };
+      return { data, junk, baro, bounties, worldState, officialNews, weeklyBrief, assets };
     }
   }
 
@@ -988,16 +1005,88 @@
   // src/core/weeklyService.js
   var STORAGE_KEY3 = "weekly.state";
   var WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-  var TASKS = [
-    { id: "archon-hunt", title: "执刑官猎杀", description: "完成本周三阶段执刑官猎杀，获取执刑官源力石（完成《破障者》后解锁）。" },
-    { id: "deep-research", title: "深层科研 / 时光科研", description: "在火卫二解剖圣所或霍瓦尼亚完成本周科研挑战，获取高阶奖励与执刑官源力石。" },
-    { id: "netracells", title: "解剖圣所 · 衰退室 ×5", description: "每周 5 次搜索脉冲（深层科研消耗 2 次），稳定产出执刑官源力石与稀有赋能。" },
-    { id: "teshin-steel-path", title: "Teshin · 钢铁之路荣誉", description: "在中继站 Teshin 处用钢铁精华兑换本周轮换奖励（Umbra Forma 蓝图 / 赤毒 / 裂罅破解器等）。" },
-    { id: "iron-wake-palladino", title: "地球 · 钢铁守望（Palladino）", description: "在钢铁防线飞地用裂罅碎块向 Palladino 兑换本周未开裂罅 MOD、35,000 赤毒与现金。" },
-    { id: "kahl-garrison", title: "漂泊者营地 · 切片哥（卡尔驻军）", description: "完成卡尔每周「击溃合一众」任务获取存货储备，兑换执刑官 MOD 与武器蓝图。" },
-    { id: "duviri-circuit", title: "双衍王境 · 无尽回廊", description: "推进普通回廊（战甲蓝图）或钢铁之路回廊（灵化之源）每周奖励轨道。" },
-    { id: "nightwave-weekly", title: "午夜电波每周行动", description: "完成午夜电波每周与精英每周行动，积累声望兑换泥炭萃取物、奥罗金催化剂与奥罗金反应堆。" }
+  var FALLBACK_CATEGORIES = [
+    { id: "shop", label: "每周必换商店" },
+    { id: "activity", label: "高难周常与副本" },
+    { id: "limited", label: "限时活动与轮换" }
   ];
+  var FALLBACK_TASKS = [
+    {
+      id: "teshin-steel-path",
+      category: "shop",
+      title: "Teshin · 钢铁之路荣誉",
+      where: "中继站 · Teshin",
+      todo: "消耗钢铁精华兑换本周轮换奖励",
+      rewards: ["每周轮换荣誉奖励"]
+    },
+    {
+      id: "iron-wake-palladino",
+      category: "shop",
+      title: "地球 · 钢铁守望（Palladino）",
+      where: "地球 · 钢铁守望",
+      todo: "消耗裂罅碎块兑换本周限购物品",
+      rewards: ["未开裂罅 MOD ×2", "35,000 赤毒", "裂罅破解器", "现金"]
+    },
+    {
+      id: "archon-hunt",
+      category: "activity",
+      title: "执刑官猎杀",
+      where: "星图 · 三阶段连战",
+      todo: "完成本周三阶段执刑官猎杀任务",
+      rewards: ["执刑官源力石"]
+    },
+    {
+      id: "deep-archimedea",
+      category: "activity",
+      title: "深层科研",
+      where: "火卫二 · 解剖圣所（消耗 2 次衰退室脉冲）",
+      todo: "连续完成本周三阶段深层科研任务",
+      rewards: ["执刑官源力石", "高阶近战赋能", "衰退室奖池"]
+    },
+    {
+      id: "duviri-circuit",
+      category: "activity",
+      title: "双衍王境 · 无尽回廊",
+      where: "双衍王境（普通 / 钢铁之路）",
+      todo: "推进本周普通战甲轨道与钢铁灵化轨道",
+      rewards: ["战甲蓝图", "灵化之源"]
+    },
+    {
+      id: "nightwave-weekly",
+      category: "activity",
+      title: "午夜电波 · 本周行动",
+      where: "轨道飞行器 · 午夜电波",
+      todo: "完成本周主要周常行动累积声望",
+      rewards: ["泥炭萃取物", "奥罗金催化剂", "奥罗金反应堆"]
+    }
+  ];
+  function normalizeTask(raw) {
+    if (!raw || typeof raw !== "object" || !raw.id)
+      return null;
+    const details = Array.isArray(raw.details) ? raw.details.filter((g) => g && typeof g === "object" && g.label && Array.isArray(g.items)).map((g) => ({ label: String(g.label), items: g.items.map((x) => String(x)) })) : null;
+    return {
+      id: String(raw.id),
+      category: String(raw.category || "activity"),
+      title: String(raw.title || raw.id),
+      where: String(raw.where || ""),
+      todo: String(raw.todo || raw.description || ""),
+      rewards: Array.isArray(raw.rewards) ? raw.rewards.map((r) => String(r)) : [],
+      note: raw.note ? String(raw.note) : "",
+      details: details && details.length ? details : null
+    };
+  }
+  function normalizeBrief(brief) {
+    const validTasks = Array.isArray(brief?.tasks) ? brief.tasks.map(normalizeTask).filter(Boolean) : [];
+    const tasks = validTasks.length ? validTasks : FALLBACK_TASKS.map(normalizeTask);
+    const validCats = Array.isArray(brief?.categories) ? brief.categories.filter((c) => c && typeof c === "object" && c.id && c.label).map((c) => ({ id: String(c.id), label: String(c.label) })) : [];
+    return {
+      weekKey: String(brief?.weekKey || ""),
+      edition: String(brief?.edition || "国际服每周必做速查"),
+      updatedAt: String(brief?.updatedAt || ""),
+      categories: validCats.length ? validCats : FALLBACK_CATEGORIES.map((c) => ({ ...c })),
+      tasks
+    };
+  }
   function weekInfo(now) {
     const date = new Date(Number(now));
     const daysSinceMonday = (date.getUTCDay() + 6) % 7;
@@ -1007,9 +1096,16 @@
   }
 
   class WeeklyService {
-    constructor({ storage, clock = () => Date.now() } = {}) {
+    constructor({ storage, clock = () => Date.now(), brief = null } = {}) {
       this.storage = storage;
       this.clock = clock;
+      this.brief = normalizeBrief(brief);
+    }
+    setBrief(brief) {
+      if (!brief || !Array.isArray(brief.tasks) || !brief.tasks.length)
+        return false;
+      this.brief = normalizeBrief(brief);
+      return true;
     }
     getWeekKey(now = this.clock()) {
       return weekInfo(now).key;
@@ -1043,17 +1139,24 @@
     }
     getSnapshot() {
       const { state, info } = this._currentState();
-      const done = new Set(state.done.filter((id) => TASKS.some((task) => task.id === id)));
+      const tasks = this.brief.tasks;
+      const done = new Set(state.done.filter((id) => tasks.some((task) => task.id === id)));
       return {
         ...info,
-        tasks: TASKS.map((task) => ({ ...task, done: done.has(task.id) })),
+        weekKey: info.key,
+        briefWeekKey: this.brief.weekKey || info.key,
+        edition: this.brief.edition,
+        updatedAt: this.brief.updatedAt || info.key,
+        categories: this.brief.categories.map((c) => ({ ...c })),
+        tasks: tasks.map((task) => ({ ...task, done: done.has(task.id) })),
         completed: done.size,
-        total: TASKS.length,
+        total: tasks.length,
         history: state.history
       };
     }
     setDone(id, done = true) {
-      if (!TASKS.some((task) => task.id === id))
+      const tasks = this.brief.tasks;
+      if (!tasks.some((task) => task.id === id))
         return false;
       const { state } = this._currentState();
       const values = new Set(state.done);
@@ -1061,7 +1164,7 @@
         values.add(id);
       else
         values.delete(id);
-      state.done = TASKS.map((task) => task.id).filter((taskId) => values.has(taskId));
+      state.done = tasks.map((task) => task.id).filter((taskId) => values.has(taskId));
       this._save(state);
       return true;
     }
@@ -1988,7 +2091,11 @@
       quests: initialData.quests,
       questArcs: initialData.questArcs
     });
-    const weekly = new WeeklyService({ storage, clock });
+    const weekly = new WeeklyService({
+      storage,
+      clock,
+      brief: embedded?.weeklyBrief || null
+    });
     const news = new NewsGuideService;
     const bounties = new BountyWatchService({ storage, win, clock });
     const profile = new PlayerProfileService({ storage });
@@ -2034,6 +2141,9 @@
         bounties.ingestSnapshot(refreshed.bounties);
         bounties.triggerNotifications(refreshed.bounties);
       }
+      if (refreshed.weeklyBrief) {
+        weekly.setBrief(refreshed.weeklyBrief);
+      }
       const fallbackNews = Array.isArray(refreshed.officialNews?.items) ? refreshed.officialNews.items : embeddedNews;
       const mergedRemoteWorld = refreshed.worldState ? {
         ...refreshed.worldState,
@@ -2065,7 +2175,8 @@
     };
     const isFile = win?.location?.protocol === "file:";
     const nowMs = clock();
-    const needsRevalidate = !isFile && (!junk || !baro || !bountySnap || !initialWorld?.news?.length || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs));
+    const hasWeeklyBrief = Boolean(embedded?.weeklyBrief?.tasks?.length);
+    const needsRevalidate = !isFile && (!junk || !baro || !bountySnap || !hasWeeklyBrief || !initialWorld?.news?.length || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs));
     if (needsRevalidate) {
       Promise.resolve().then(() => refreshAll({ force: false }).catch(() => {}));
     }
@@ -2593,6 +2704,96 @@
     return { render, setActiveChannel, updateMrCapsule, setRefreshing, tick };
   }
 
+  // src/views/weeklyCards.js
+  var MINI_CAT_LABELS = {
+    all: "全部",
+    shop: "商店",
+    activity: "副本",
+    limited: "限时"
+  };
+  function renderMiniWeeklyPanel(snap, { activeCat = "all", escapeHtml }) {
+    const categories = Array.isArray(snap.categories) ? snap.categories : [];
+    const filterTabs = [{ id: "all", label: MINI_CAT_LABELS.all }, ...categories.map((c) => ({
+      id: c.id,
+      label: MINI_CAT_LABELS[c.id] || c.label
+    }))];
+    const visibleTasks = activeCat === "all" ? snap.tasks : snap.tasks.filter((t) => t.category === activeCat);
+    const tabsHtml = filterTabs.map((tab) => {
+      const count = tab.id === "all" ? snap.tasks.length : snap.tasks.filter((t) => t.category === tab.id).length;
+      return `<button type="button" class="filter-pill wk-mini-tab${activeCat === tab.id ? " is-active" : ""}" data-front-wk-cat="${escapeHtml(tab.id)}">${escapeHtml(tab.label)} ${count}</button>`;
+    }).join("");
+    const rowsHtml = visibleTasks.map((t) => {
+      const rewards = Array.isArray(t.rewards) ? t.rewards : [];
+      const shown = rewards.slice(0, 4);
+      const extra = rewards.length - shown.length;
+      const rewardChips = shown.map((r) => `<span class="wk-reward-chip">${escapeHtml(r)}</span>`).join("") + (extra > 0 ? `<span class="wk-reward-chip wk-reward-chip--more">+${extra}</span>` : "");
+      return `
+      <label class="weekly-check wk-mini-card${t.done ? " is-done" : ""}">
+        <input type="checkbox" data-weekly-id="${escapeHtml(t.id)}" ${t.done ? "checked" : ""}>
+        <div class="wk-mini-card__body">
+          <div class="wk-mini-card__head">
+            <strong>${escapeHtml(t.title)}</strong>
+            ${t.where ? `<span class="wk-where-tag">${escapeHtml(t.where)}</span>` : ""}
+          </div>
+          <div class="wk-kv wk-kv--mini">
+            <span class="wk-label wk-label--do">做</span>
+            <span class="wk-kv__text">${escapeHtml(t.todo)}</span>
+          </div>
+          <div class="wk-kv wk-kv--mini">
+            <span class="wk-label wk-label--get">得</span>
+            <div class="wk-rewards">${rewardChips}</div>
+          </div>
+        </div>
+      </label>`;
+    }).join("");
+    return `
+    <div class="side-panel__head">
+      <div class="wk-mini-title">
+        <h3>本周必做速勾</h3>
+        <span class="tag-pill tag-pill--olive">${snap.completed}/${snap.total}</span>
+      </div>
+      <button type="button" class="btn btn-sm" data-goto="weekly">完整详情 →</button>
+    </div>
+    <div class="wk-filter-row wk-filter-row--mini">${tabsHtml}</div>
+    <div class="weekly-mini-list">${rowsHtml || '<div class="empty-note">当前分类暂无条目。</div>'}</div>`;
+  }
+  function renderFullWeeklyCard(task, { escapeHtml, isDetailOpen = false }) {
+    const rewards = Array.isArray(task.rewards) ? task.rewards : [];
+    const details = Array.isArray(task.details) ? task.details : [];
+    const rewardsHtml = rewards.map((r, idx) => `<span class="wk-reward-chip${idx === 0 ? " wk-reward-chip--accent" : ""}">${escapeHtml(r)}</span>`).join("");
+    const detailsHtml = details.length ? `
+      <details class="wk-details" data-wk-detail="${escapeHtml(task.id)}"${isDetailOpen ? " open" : ""}>
+        <summary>展开本周词条与详细奖励明细（${details.length} 组）</summary>
+        <div class="wk-details__body">
+          ${details.map((group) => `
+            <div class="wk-detail-group">
+              <h5>${escapeHtml(group.label)}</h5>
+              <ul>${(group.items || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+            </div>`).join("")}
+        </div>
+      </details>` : "";
+    return `
+    <article class="paper-card wk-card${task.done ? " is-done" : ""}">
+      <label class="wk-card__head">
+        <input type="checkbox" data-wk-toggle="${escapeHtml(task.id)}" ${task.done ? "checked" : ""}>
+        <span class="wk-card__title">${escapeHtml(task.title)}</span>
+        ${task.where ? `<span class="wk-where-tag">${escapeHtml(task.where)}</span>` : ""}
+      </label>
+      <div class="wk-kv">
+        <span class="wk-label wk-label--do">要做</span>
+        <div class="wk-kv__body">
+          <div class="wk-kv__text">${escapeHtml(task.todo)}</div>
+          ${task.note ? `<div class="wk-note">${escapeHtml(task.note)}</div>` : ""}
+        </div>
+      </div>
+      <div class="wk-kv">
+        <span class="wk-label wk-label--get">获得</span>
+        <div class="wk-rewards">${rewardsHtml}</div>
+      </div>
+      ${detailsHtml}
+    </article>`;
+  }
+
   // src/views/frontpageView.js
   var WORLD_ROWS = [
     ["cetus", "cetus-sun", "100m 白昼 / 50m 黑夜"],
@@ -2621,6 +2822,7 @@
     const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
     let newsArchiveOpen = false;
     let newsTagFilter = "all";
+    let weeklyCat = "all";
     let latestOfficialNews = [];
     let bound = false;
     const findItem = (name) => {
@@ -2628,13 +2830,7 @@
       return mastery.items.find((it) => String(it.name || "").toLowerCase() === key || String(it.en || "").toLowerCase() === key);
     };
     function renderWeeklyMini() {
-      const snap = weekly.getSnapshot();
-      const rows = snap.tasks.map((t) => `
-      <label class="weekly-check${t.done ? " is-done" : ""}">
-        <input type="checkbox" data-weekly-id="${escapeHtml(t.id)}" ${t.done ? "checked" : ""}>
-        <span><strong>${escapeHtml(t.title)}</strong><span>${escapeHtml(t.description)}</span></span>
-      </label>`).join("");
-      return `<div class="side-panel__head"><h3>本周必做速勾</h3><span class="tag-pill tag-pill--olive">${snap.completed}/${snap.total}</span></div><div class="weekly-mini-list">${rows}</div>`;
+      return renderMiniWeeklyPanel(weekly.getSnapshot(), { activeCat: weeklyCat, escapeHtml });
     }
     function renderNewsArchive() {
       if (!newsArchiveOpen || !latestOfficialNews.length)
@@ -2886,6 +3082,14 @@
           const box = rootEl.querySelector("#frontpage-news-archive");
           if (box)
             box.innerHTML = renderNewsArchive();
+          return;
+        }
+        const wkCatBtn = e.target.closest("[data-front-wk-cat]");
+        if (wkCatBtn) {
+          weeklyCat = wkCatBtn.dataset.frontWkCat || "all";
+          const box = rootEl.querySelector("#frontpage-weekly-box");
+          if (box)
+            box.innerHTML = renderWeeklyMini();
         }
       });
       rootEl.addEventListener("change", (e) => {
@@ -3837,9 +4041,21 @@
   function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, profile, assets, utils, onOpenItem }) {
     const { escapeHtml, safeUrl, debounce } = utils;
     const qState = { arc: "all", status: "all", search: "" };
-    const wState = { tipCat: "all" };
+    const wState = { tipCat: "all", wkCat: "all", onlyPending: false };
+    const openDetailIds = new Set;
     let showStarterRef = false;
     let bound = false;
+    const syncOpenDetails = () => {
+      rootEl.querySelectorAll("details[data-wk-detail]").forEach((el) => {
+        const id = el.dataset.wkDetail;
+        if (!id)
+          return;
+        if (el.open)
+          openDetailIds.add(id);
+        else
+          openDetailIds.delete(id);
+      });
+    };
     const findItem = (enName) => {
       const key = String(enName || "").toLowerCase();
       return (mastery?.items || []).find((i) => String(i.en || "").toLowerCase() === key || String(i.name || "").toLowerCase() === key) || null;
@@ -3980,11 +4196,19 @@
     function renderWeekly() {
       const snap = weekly.getSnapshot();
       const pct = snap.total ? Math.round(snap.completed / snap.total * 100) : 0;
-      const tasksHtml = snap.tasks.map((t) => `
-      <label class="weekly-check${t.done ? " is-done" : ""}">
-        <input type="checkbox" data-wk-toggle="${escapeHtml(t.id)}" ${t.done ? "checked" : ""}>
-        <span><strong>${escapeHtml(t.title)}</strong><span>${escapeHtml(t.description)}</span></span>
-      </label>`).join("");
+      const categories = Array.isArray(snap.categories) ? snap.categories : [];
+      const filterPillsHtml = [
+        `<button type="button" class="filter-pill${wState.wkCat === "all" ? " is-active" : ""}" data-wk-cat="all">全部 (${snap.total})</button>`,
+        ...categories.map((cat) => {
+          const count = snap.tasks.filter((t) => t.category === cat.id).length;
+          return `<button type="button" class="filter-pill${wState.wkCat === cat.id ? " is-active" : ""}" data-wk-cat="${escapeHtml(cat.id)}">${escapeHtml(cat.label)} (${count})</button>`;
+        })
+      ].join("");
+      const visibleTasks = snap.tasks.filter((t) => (wState.wkCat === "all" || t.category === wState.wkCat) && (!wState.onlyPending || !t.done));
+      const tasksHtml = visibleTasks.length ? visibleTasks.map((t) => renderFullWeeklyCard(t, {
+        escapeHtml,
+        isDetailOpen: openDetailIds.has(t.id)
+      })).join("") : '<div class="empty-note">当前筛选条件下所有周常项目均已完成。</div>';
       const buildsHtml = news.getPopularBuilds().map((b) => {
         const imgFile = `${b.frame.replace(/\s+/g, "")}.png`;
         return `
@@ -4002,20 +4226,37 @@
       rootEl.innerHTML = `
       <section data-view="weekly">
         <div class="section-rule">
-          <div><span class="section-kicker">WEEKLY RITUALS &amp; POPULAR BUILDS</span><h2>周常打卡、热门配卡与实用贴士</h2></div>
+          <div>
+            <span class="section-kicker">WEEKLY RITUALS &amp; POPULAR BUILDS</span>
+            <h2>${escapeHtml(snap.edition || "本周必做速查")} · 做什么与获得什么</h2>
+          </div>
           <span class="tag-pill tag-pill--amber">周期 ${escapeHtml(snap.weekKey)} · 每周一 UTC 0:00 重置</span>
         </div>
-        <div class="weekly-layout">
-          <section class="paper-card side-panel">
-            <div class="side-panel__head"><h3>本周必做清单（${snap.completed}/${snap.total} · ${pct}%）</h3><button type="button" class="btn btn-sm" data-wk-archive>归档本周</button></div>
-            <div class="cycle-progress" style="margin-bottom:12px;"><span style="width:${pct}%"></span></div>
-            <div class="weekly-mini-list">${tasksHtml}</div>
-          </section>
-          <section>
-            <div class="section-rule" style="margin-bottom:12px;"><h3>热门战甲流派配卡</h3><span style="font-size:12px;color:var(--ink-muted);">覆盖生存、辅助、清图与单体爆发</span></div>
-            <div class="builds-grid">${buildsHtml}</div>
-          </section>
-        </div>
+
+        <section class="paper-card wk-board">
+          <div class="wk-board__head">
+            <div class="wk-board__title">
+              <h3>本周必做清单（${snap.completed}/${snap.total} · ${pct}%）</h3>
+              <span class="wk-board__sub">逐项列出地点、消耗与可获得奖励；多阶段副本支持展开词条明细</span>
+            </div>
+            <div class="wk-board__actions">
+              <button type="button" class="filter-pill${wState.onlyPending ? " is-active" : ""}" data-wk-pending>${wState.onlyPending ? "✓ 仅看未完成" : "仅看未完成"}</button>
+              <button type="button" class="btn btn-sm" data-wk-archive>归档本周</button>
+            </div>
+          </div>
+          <div class="cycle-progress wk-board__progress"><span style="width:${pct}%"></span></div>
+          <div class="wk-filter-row">${filterPillsHtml}</div>
+          <div class="wk-grid">${tasksHtml}</div>
+        </section>
+
+        <section class="wk-builds-section">
+          <div class="section-rule" style="margin-bottom:12px;">
+            <div><span class="section-kicker">POPULAR BUILDS</span><h3>热门战甲流派配卡</h3></div>
+            <span style="font-size:12px;color:var(--ink-muted);">覆盖生存、辅助、清图与单体爆发</span>
+          </div>
+          <div class="builds-grid builds-grid--wide">${buildsHtml}</div>
+        </section>
+
         <div class="section-rule">
           <h3>紫卡、遗物与交易速查贴士</h3>
           <div class="pill-group">${TIP_CATS.map((c) => `<button type="button" class="filter-pill${wState.tipCat === c ? " is-active" : ""}" data-tip-cat="${escapeHtml(c)}">${c === "all" ? "全部贴士" : escapeHtml(c)}</button>`).join("")}</div>
@@ -4036,6 +4277,7 @@
       rootEl.addEventListener("change", (e) => {
         const cb = e.target.closest("input[data-wk-toggle]");
         if (cb) {
+          syncOpenDetails();
           weekly.toggle(cb.dataset.wkToggle);
           renderWeekly();
         }
@@ -4078,13 +4320,28 @@
           renderQuestList();
           return;
         }
+        const wkCatBtn = e.target.closest("[data-wk-cat]");
+        if (wkCatBtn) {
+          syncOpenDetails();
+          wState.wkCat = wkCatBtn.dataset.wkCat || "all";
+          renderWeekly();
+          return;
+        }
+        if (e.target.closest("[data-wk-pending]")) {
+          syncOpenDetails();
+          wState.onlyPending = !wState.onlyPending;
+          renderWeekly();
+          return;
+        }
         if (e.target.closest("[data-wk-archive]")) {
+          syncOpenDetails();
           weekly.archiveCurrent();
           renderWeekly();
           return;
         }
         const tip = e.target.closest("[data-tip-cat]");
         if (tip) {
+          syncOpenDetails();
           wState.tipCat = tip.dataset.tipCat;
           renderWeekly();
         }

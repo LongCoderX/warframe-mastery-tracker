@@ -1,12 +1,24 @@
+import { renderFullWeeklyCard } from './weeklyCards.js';
+
 const QUEST_STATUSES = [['all', '全部'], ['ready', '可进行'], ['done', '已完成'], ['blocked', '未解锁']];
 const TIP_CATS = ['all', 'MOD 基石', '阿耶精华', '遗物', '交易'];
 
 export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, profile, assets, utils, onOpenItem }) {
   const { escapeHtml, safeUrl, debounce } = utils;
   const qState = { arc: 'all', status: 'all', search: '' };
-  const wState = { tipCat: 'all' };
+  const wState = { tipCat: 'all', wkCat: 'all', onlyPending: false };
+  const openDetailIds = new Set();
   let showStarterRef = false;
   let bound = false;
+
+  const syncOpenDetails = () => {
+    rootEl.querySelectorAll('details[data-wk-detail]').forEach((el) => {
+      const id = el.dataset.wkDetail;
+      if (!id) return;
+      if (el.open) openDetailIds.add(id);
+      else openDetailIds.delete(id);
+    });
+  };
 
   const findItem = (enName) => {
     const key = String(enName || '').toLowerCase();
@@ -155,11 +167,26 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, p
   function renderWeekly() {
     const snap = weekly.getSnapshot();
     const pct = snap.total ? Math.round((snap.completed / snap.total) * 100) : 0;
-    const tasksHtml = snap.tasks.map((t) => `
-      <label class="weekly-check${t.done ? ' is-done' : ''}">
-        <input type="checkbox" data-wk-toggle="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''}>
-        <span><strong>${escapeHtml(t.title)}</strong><span>${escapeHtml(t.description)}</span></span>
-      </label>`).join('');
+    const categories = Array.isArray(snap.categories) ? snap.categories : [];
+    const filterPillsHtml = [
+      `<button type="button" class="filter-pill${wState.wkCat === 'all' ? ' is-active' : ''}" data-wk-cat="all">全部 (${snap.total})</button>`,
+      ...categories.map((cat) => {
+        const count = snap.tasks.filter((t) => t.category === cat.id).length;
+        return `<button type="button" class="filter-pill${wState.wkCat === cat.id ? ' is-active' : ''}" data-wk-cat="${escapeHtml(cat.id)}">${escapeHtml(cat.label)} (${count})</button>`;
+      }),
+    ].join('');
+
+    const visibleTasks = snap.tasks.filter((t) => (
+      (wState.wkCat === 'all' || t.category === wState.wkCat)
+      && (!wState.onlyPending || !t.done)
+    ));
+    const tasksHtml = visibleTasks.length
+      ? visibleTasks.map((t) => renderFullWeeklyCard(t, {
+          escapeHtml,
+          isDetailOpen: openDetailIds.has(t.id),
+        })).join('')
+      : '<div class="empty-note">当前筛选条件下所有周常项目均已完成。</div>';
+
     const buildsHtml = news.getPopularBuilds().map((b) => {
       const imgFile = `${b.frame.replace(/\s+/g, '')}.png`;
       return `
@@ -180,20 +207,37 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, p
     rootEl.innerHTML = `
       <section data-view="weekly">
         <div class="section-rule">
-          <div><span class="section-kicker">WEEKLY RITUALS &amp; POPULAR BUILDS</span><h2>周常打卡、热门配卡与实用贴士</h2></div>
+          <div>
+            <span class="section-kicker">WEEKLY RITUALS &amp; POPULAR BUILDS</span>
+            <h2>${escapeHtml(snap.edition || '本周必做速查')} · 做什么与获得什么</h2>
+          </div>
           <span class="tag-pill tag-pill--amber">周期 ${escapeHtml(snap.weekKey)} · 每周一 UTC 0:00 重置</span>
         </div>
-        <div class="weekly-layout">
-          <section class="paper-card side-panel">
-            <div class="side-panel__head"><h3>本周必做清单（${snap.completed}/${snap.total} · ${pct}%）</h3><button type="button" class="btn btn-sm" data-wk-archive>归档本周</button></div>
-            <div class="cycle-progress" style="margin-bottom:12px;"><span style="width:${pct}%"></span></div>
-            <div class="weekly-mini-list">${tasksHtml}</div>
-          </section>
-          <section>
-            <div class="section-rule" style="margin-bottom:12px;"><h3>热门战甲流派配卡</h3><span style="font-size:12px;color:var(--ink-muted);">覆盖生存、辅助、清图与单体爆发</span></div>
-            <div class="builds-grid">${buildsHtml}</div>
-          </section>
-        </div>
+
+        <section class="paper-card wk-board">
+          <div class="wk-board__head">
+            <div class="wk-board__title">
+              <h3>本周必做清单（${snap.completed}/${snap.total} · ${pct}%）</h3>
+              <span class="wk-board__sub">逐项列出地点、消耗与可获得奖励；多阶段副本支持展开词条明细</span>
+            </div>
+            <div class="wk-board__actions">
+              <button type="button" class="filter-pill${wState.onlyPending ? ' is-active' : ''}" data-wk-pending>${wState.onlyPending ? '✓ 仅看未完成' : '仅看未完成'}</button>
+              <button type="button" class="btn btn-sm" data-wk-archive>归档本周</button>
+            </div>
+          </div>
+          <div class="cycle-progress wk-board__progress"><span style="width:${pct}%"></span></div>
+          <div class="wk-filter-row">${filterPillsHtml}</div>
+          <div class="wk-grid">${tasksHtml}</div>
+        </section>
+
+        <section class="wk-builds-section">
+          <div class="section-rule" style="margin-bottom:12px;">
+            <div><span class="section-kicker">POPULAR BUILDS</span><h3>热门战甲流派配卡</h3></div>
+            <span style="font-size:12px;color:var(--ink-muted);">覆盖生存、辅助、清图与单体爆发</span>
+          </div>
+          <div class="builds-grid builds-grid--wide">${buildsHtml}</div>
+        </section>
+
         <div class="section-rule">
           <h3>紫卡、遗物与交易速查贴士</h3>
           <div class="pill-group">${TIP_CATS.map((c) => `<button type="button" class="filter-pill${wState.tipCat === c ? ' is-active' : ''}" data-tip-cat="${escapeHtml(c)}">${c === 'all' ? '全部贴士' : escapeHtml(c)}</button>`).join('')}</div>
@@ -210,7 +254,11 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, p
     rootEl.addEventListener('input', (e) => { if (e.target.id === 'quest-search') onQuestSearch(e.target.value); });
     rootEl.addEventListener('change', (e) => {
       const cb = e.target.closest('input[data-wk-toggle]');
-      if (cb) { weekly.toggle(cb.dataset.wkToggle); renderWeekly(); }
+      if (cb) {
+        syncOpenDetails();
+        weekly.toggle(cb.dataset.wkToggle);
+        renderWeekly();
+      }
     });
     rootEl.addEventListener('click', (e) => {
       const openBtn = e.target.closest('[data-open-item]');
@@ -237,9 +285,27 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, p
         renderQuestList();
         return;
       }
-      if (e.target.closest('[data-wk-archive]')) { weekly.archiveCurrent(); renderWeekly(); return; }
+      const wkCatBtn = e.target.closest('[data-wk-cat]');
+      if (wkCatBtn) {
+        syncOpenDetails();
+        wState.wkCat = wkCatBtn.dataset.wkCat || 'all';
+        renderWeekly();
+        return;
+      }
+      if (e.target.closest('[data-wk-pending]')) {
+        syncOpenDetails();
+        wState.onlyPending = !wState.onlyPending;
+        renderWeekly();
+        return;
+      }
+      if (e.target.closest('[data-wk-archive]')) {
+        syncOpenDetails();
+        weekly.archiveCurrent();
+        renderWeekly();
+        return;
+      }
       const tip = e.target.closest('[data-tip-cat]');
-      if (tip) { wState.tipCat = tip.dataset.tipCat; renderWeekly(); }
+      if (tip) { syncOpenDetails(); wState.tipCat = tip.dataset.tipCat; renderWeekly(); }
     });
   }
 

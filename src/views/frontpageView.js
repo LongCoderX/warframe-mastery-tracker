@@ -1,3 +1,5 @@
+import { renderMiniWeeklyPanel } from './weeklyCards.js';
+
 const WORLD_ROWS = [
   ['cetus', 'cetus-sun', '100m 白昼 / 50m 黑夜'],
   ['vallis', 'vallis-thermia', '6m40s 温暖 / 20m 寒冷'],
@@ -15,6 +17,7 @@ export function createFrontpageView({
   const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
   let newsArchiveOpen = false;
   let newsTagFilter = 'all';
+  let weeklyCat = 'all';
   let latestOfficialNews = [];
   let bound = false;
 
@@ -24,13 +27,7 @@ export function createFrontpageView({
   };
 
   function renderWeeklyMini() {
-    const snap = weekly.getSnapshot();
-    const rows = snap.tasks.map((t) => `
-      <label class="weekly-check${t.done ? ' is-done' : ''}">
-        <input type="checkbox" data-weekly-id="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''}>
-        <span><strong>${escapeHtml(t.title)}</strong><span>${escapeHtml(t.description)}</span></span>
-      </label>`).join('');
-    return `<div class="side-panel__head"><h3>本周必做速勾</h3><span class="tag-pill tag-pill--olive">${snap.completed}/${snap.total}</span></div><div class="weekly-mini-list">${rows}</div>`;
+    return renderMiniWeeklyPanel(weekly.getSnapshot(), { activeCat: weeklyCat, escapeHtml });
   }
 
   function renderNewsArchive() {
@@ -292,6 +289,13 @@ export function createFrontpageView({
         newsTagFilter = tagBtn.dataset.newsTag || 'all';
         const box = rootEl.querySelector('#frontpage-news-archive');
         if (box) box.innerHTML = renderNewsArchive();
+        return;
+      }
+      const wkCatBtn = e.target.closest('[data-front-wk-cat]');
+      if (wkCatBtn) {
+        weeklyCat = wkCatBtn.dataset.frontWkCat || 'all';
+        const box = rootEl.querySelector('#frontpage-weekly-box');
+        if (box) box.innerHTML = renderWeeklyMini();
       }
     });
     rootEl.addEventListener('change', (e) => {

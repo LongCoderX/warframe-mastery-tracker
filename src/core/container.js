@@ -79,7 +79,11 @@ export async function createAppContainer(options = {}) {
     quests: initialData.quests,
     questArcs: initialData.questArcs,
   });
-  const weekly = new WeeklyService({ storage, clock });
+  const weekly = new WeeklyService({
+    storage,
+    clock,
+    brief: embedded?.weeklyBrief || null,
+  });
   const news = new NewsGuideService();
   const bounties = new BountyWatchService({ storage, win, clock });
   const profile = new PlayerProfileService({ storage });
@@ -133,6 +137,9 @@ export async function createAppContainer(options = {}) {
       bounties.ingestSnapshot(refreshed.bounties);
       bounties.triggerNotifications(refreshed.bounties);
     }
+    if (refreshed.weeklyBrief) {
+      weekly.setBrief(refreshed.weeklyBrief);
+    }
     const fallbackNews = Array.isArray(refreshed.officialNews?.items)
       ? refreshed.officialNews.items
       : embeddedNews;
@@ -172,8 +179,9 @@ export async function createAppContainer(options = {}) {
   // Stale-while-revalidate: never block initial render; refresh quietly only if stale on HTTP.
   const isFile = win?.location?.protocol === 'file:';
   const nowMs = clock();
+  const hasWeeklyBrief = Boolean(embedded?.weeklyBrief?.tasks?.length);
   const needsRevalidate = !isFile && (
-    !junk || !baro || !bountySnap || !(initialWorld?.news?.length) || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs)
+    !junk || !baro || !bountySnap || !hasWeeklyBrief || !(initialWorld?.news?.length) || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs)
   );
   if (needsRevalidate) {
     Promise.resolve().then(() => refreshAll({ force: false }).catch(() => {}));

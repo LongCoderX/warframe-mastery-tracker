@@ -132,6 +132,22 @@ export class DataRepository {
     return null;
   }
 
+  async loadWeeklyBrief() {
+    const isFile = this.win?.location?.protocol === 'file:';
+    if (!isFile) {
+      const data = await this._firstJson('weeklyBrief', [
+        [`${this.basePath}market/weekly-brief.json`, 'static'],
+      ]);
+      if (data) return data;
+    }
+    const embedded = this._embedded('weeklyBrief');
+    if (embedded) {
+      this.sources.weeklyBrief = 'embedded';
+      return embedded;
+    }
+    return null;
+  }
+
   async loadWorldState() {
     if (this.win?.location?.protocol === 'file:') {
       this.sources.worldstate = 'offline';
@@ -166,14 +182,15 @@ export class DataRepository {
 
   async refreshAll({ force = false } = {}) {
     const data = this.getStaticData();
-    const [junk, baro, bounties, worldState, officialNews, assets] = await Promise.all([
+    const [junk, baro, bounties, worldState, officialNews, weeklyBrief, assets] = await Promise.all([
       this.loadMarketJunk({ refresh: force }),
       this.loadMarketBaro({ refresh: force }),
       this.loadBounties({ refresh: force }),
       this.loadWorldState(),
       this.loadOfficialNews(),
+      this.loadWeeklyBrief(),
       this.loadAssetConfigs(),
     ]);
-    return { data, junk, baro, bounties, worldState, officialNews, assets };
+    return { data, junk, baro, bounties, worldState, officialNews, weeklyBrief, assets };
   }
 }
