@@ -1,0 +1,106 @@
+{
+  "phase": "PHASE 1 baseline on clean main (commit 7220572)",
+  "reference": {
+    "code_lines_total": 11532,
+    "worldstate_stale_ms": 16850,
+    "market_junk_ms": 6.6,
+    "bounties_ms": 1.5,
+    "market_health_ms": 0.5,
+    "server_cold_start_ms": 55,
+    "build_data_offline_ms": 242,
+    "build_site_ms": 54,
+    "bundle_bytes": 236780,
+    "embed_bytes": 338098,
+    "data_js_bytes": 852934,
+    "styles_css_lines": 1671
+  },
+  "measured": {
+    "worldstate_stale_ms": 16830.7,
+    "server_cold_start_ms": 65.3,
+    "build_data_offline_ms": 266.1,
+    "market_junk_ms": 5.23,
+    "market_baro_ms": 0.36,
+    "bounties_ms": 0.6,
+    "market_health_ms": 0.29,
+    "code_lines": {
+      "src": 6874,
+      "backend": 2108,
+      "scripts": 2103,
+      "tests": 395,
+      "server.py": 62,
+      "index.html": 49,
+      "total": 11591
+    },
+    "artifacts": {
+      "data.js": {
+        "bytes": 852934,
+        "lines": 1
+      },
+      "dist/app.bundle.js": {
+        "bytes": 236780,
+        "lines": 5124
+      },
+      "dist/embed-data.js": {
+        "bytes": 338098,
+        "lines": 1
+      },
+      "src/styles.css": {
+        "bytes": 52674,
+        "lines": 1671
+      }
+    },
+    "upstream": "unreachable_via_local_blackhole_proxy"
+  },
+  "browse": {
+    "boot_frontpage_ms": 90,
+    "channels_ms": {
+      "arsenal": 12,
+      "market": 13,
+      "quests": 25,
+      "weekly": 19,
+      "bounties": 12
+    },
+    "content": {
+      "arsenal": {
+        "count": 60,
+        "hasText": true,
+        "bad": false,
+        "timeout": false
+      },
+      "market": {
+        "count": 5,
+        "hasText": true,
+        "bad": false,
+        "timeout": false
+      },
+      "quests": {
+        "count": 48,
+        "hasText": true,
+        "bad": false,
+        "timeout": false
+      },
+      "weekly": {
+        "count": 14,
+        "hasText": true,
+        "bad": false,
+        "timeout": false
+      },
+      "bounties": {
+        "count": 23,
+        "hasText": true,
+        "bad": false,
+        "timeout": false
+      }
+    },
+    "frontpage": {
+      "picks": 3,
+      "paper": 5,
+      "news": true,
+      "ticker": 1018
+    },
+    "failures": []
+  },
+  "environment": {
+    "note": "worldstate upstream simulated unreachable via local blackhole proxy holding each connection 5s; keep 5min stale cache fixture; server started with --no-warm"
+  }
+}
