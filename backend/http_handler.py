@@ -15,21 +15,18 @@ from .market_service import iso
 
 PUBLIC_ROOT_FILES = frozenset({
     "/index.html",
-    "/app.js",
     "/data.js",
-    "/inflate.js",
-    "/style.css",
     "/favicon.ico",
     "/favicon.svg",
     "/favicon-32.png",
     "/apple-touch-icon.png",
 })
-PUBLIC_PREFIXES = ("/prototypes/", "/assets/", "/market/")
-PROTOTYPE_CSP = (
+PUBLIC_PREFIXES = ("/src/", "/dist/", "/assets/", "/market/")
+SITE_CSP = (
     "default-src 'self'; "
     "script-src 'self'; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-    "font-src 'self' https://fonts.gstatic.com; "
+    "style-src 'self' 'unsafe-inline'; "
+    "font-src 'self'; "
     "img-src 'self' data: https://raw.githubusercontent.com https://cdn.warframestat.us https://cdn.jsdelivr.net; "
     "connect-src 'self'; "
     "object-src 'none'; "
@@ -50,8 +47,6 @@ def is_forbidden_path(request_path: str) -> bool:
     if normalized == "/" or normalized in PUBLIC_ROOT_FILES:
         return False
     if normalized.startswith("/api/"):
-        return False
-    if normalized == "/prototypes":
         return False
     return not normalized.startswith(PUBLIC_PREFIXES)
 
@@ -90,8 +85,8 @@ def create_handler_class(
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
             req_path = urllib.parse.urlparse(self.path or "").path
-            if req_path.startswith("/prototypes/"):
-                self.send_header("Content-Security-Policy", PROTOTYPE_CSP)
+            if req_path in ("/", "/index.html"):
+                self.send_header("Content-Security-Policy", SITE_CSP)
             if req_path.startswith("/assets/"):
                 self.send_header("Cache-Control", "public, max-age=86400")
             super().end_headers()

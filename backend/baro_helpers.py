@@ -11,11 +11,11 @@ from .market_service import iso
 
 
 RELAY_NAMES = {
-    "MercuryHUB": "Larunda Relay (Mercury)",
-    "EarthHUB": "Strata Relay (Earth)",
-    "SaturnHUB": "Kronia Relay (Saturn)",
-    "PlutoHUB": "Orcus Relay (Pluto)",
-    "VenusHUB": "Vesper Relay (Venus)",
+    "MercuryHUB": "水星 · 拉伦达中继站",
+    "EarthHUB": "地球 · 斯特拉塔中继站",
+    "SaturnHUB": "土星 · 克罗尼亚中继站",
+    "PlutoHUB": "冥王星 · 奥克斯中继站",
+    "VenusHUB": "金星 · 维斯珀中继站",
 }
 
 

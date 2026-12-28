@@ -1,0 +1,3452 @@
+(() => {
+  // src/core/uiUtils.js
+  var HTML_ENTITIES = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  };
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => HTML_ENTITIES[character]);
+  }
+  var INVISIBLE_CHARS = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\ufeff]/;
+  function safeUrl(value, { allowHttp = false } = {}) {
+    const raw = String(value ?? "").trim();
+    if (!raw || INVISIBLE_CHARS.test(raw) || /[\\"'<>]/.test(raw) || raw.startsWith("//"))
+      return "";
+    if (/&#/i.test(raw))
+      return "";
+    if (/^https?:\/\//i.test(raw)) {
+      try {
+        const parsed = new URL(raw);
+        if (parsed.username || parsed.password)
+          return "";
+        const allowed = allowHttp ? ["http:", "https:"] : ["https:"];
+        return allowed.includes(parsed.protocol) ? parsed.href : "";
+      } catch {
+        return "";
+      }
+    }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.includes(":"))
+      return "";
+    return raw;
+  }
+  function formatCountdown(seconds) {
+    const value = Number(seconds);
+    if (!Number.isFinite(value))
+      return "--:--:--";
+    let remaining = Math.max(0, Math.floor(value));
+    const days = Math.floor(remaining / 86400);
+    remaining %= 86400;
+    const hours = Math.floor(remaining / 3600);
+    remaining %= 3600;
+    const minutes = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    const clock = [hours, minutes, secs].map((part) => String(part).padStart(2, "0")).join(":");
+    return days ? `${days}天 ${clock}` : clock;
+  }
+  function formatNumber(value, maximumFractionDigits = 0) {
+    const number = Number(value);
+    if (!Number.isFinite(number))
+      return "—";
+    return new Intl.NumberFormat("zh-CN", { maximumFractionDigits }).format(number);
+  }
+  function debounce(callback, wait = 200) {
+    let timer;
+    return function debounced(...args) {
+      clearTimeout(timer);
+      timer = setTimeout(() => callback.apply(this, args), Math.max(0, Number(wait) || 0));
+    };
+  }
+  function clsx(...values) {
+    const classes = [];
+    const append = (value) => {
+      if (!value)
+        return;
+      if (Array.isArray(value))
+        value.forEach(append);
+      else if (typeof value === "object") {
+        Object.entries(value).forEach(([key, enabled]) => enabled && classes.push(key));
+      } else {
+        classes.push(String(value));
+      }
+    };
+    values.forEach(append);
+    return classes.join(" ");
+  }
+  var uiUtils = {
+    escapeHtml,
+    safeUrl,
+    formatCountdown,
+    formatNumber,
+    debounce,
+    clsx
+  };
+
+  // src/core/storageAdapter.js
+  var BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+  var KEY_PATTERN = /^[A-Za-z0-9._:-]{1,80}$/;
+  var encoder = new TextEncoder;
+  function byteLength(value) {
+    return encoder.encode(typeof value === "string" ? value : JSON.stringify(value)).length;
+  }
+  function sanitizeImport(value, depth = 0) {
+    if (depth > 32)
+      throw new Error("导入数据嵌套过深");
+    if (value === null || ["string", "number", "boolean"].includes(typeof value))
+      return value;
+    if (Array.isArray(value))
+      return value.map((entry) => sanitizeImport(entry, depth + 1));
+    if (typeof value !== "object")
+      throw new Error("导入数据包含不支持的值");
+    const result = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (BLOCKED_KEYS.has(key))
+        continue;
+      result[key] = sanitizeImport(entry, depth + 1);
+    }
+    return result;
+  }
+  function memoryStorage() {
+    const values = new Map;
+    return {
+      get length() {
+        return values.size;
+      },
+      key(index) {
+        return [...values.keys()][index] ?? null;
+      },
+      getItem(key) {
+        return values.has(key) ? values.get(key) : null;
+      },
+      setItem(key, value) {
+        values.set(String(key), String(value));
+      },
+      removeItem(key) {
+        values.delete(String(key));
+      }
+    };
+  }
+
+  class LocalStorageAdapter {
+    constructor(storage, options = {}) {
+      this.storage = storage || memoryStorage();
+      this.namespace = String(options.namespace || "solrelay");
+      this.maxValueBytes = options.maxValueBytes || 512 * 1024;
+      this.maxImportBytes = options.maxImportBytes || 1024 * 1024;
+    }
+    _physicalKey(key) {
+      if (typeof key !== "string" || !KEY_PATTERN.test(key)) {
+        throw new TypeError("存储键必须是 1-80 位安全字符");
+      }
+      return `${this.namespace}:${key}`;
+    }
+    get(key, fallback = null) {
+      try {
+        const raw = this.storage.getItem(this._physicalKey(key));
+        if (raw == null)
+          return fallback;
+        const parsed = JSON.parse(raw);
+        return sanitizeImport(parsed);
+      } catch {
+        return fallback;
+      }
+    }
+    set(key, value) {
+      try {
+        const serialized = JSON.stringify(sanitizeImport(value));
+        if (byteLength(serialized) > this.maxValueBytes)
+          return false;
+        this.storage.setItem(this._physicalKey(key), serialized);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    remove(key) {
+      try {
+        this.storage.removeItem(this._physicalKey(key));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    keys() {
+      const prefix = `${this.namespace}:`;
+      const result = [];
+      for (let index = 0;index < this.storage.length; index += 1) {
+        const key = this.storage.key(index);
+        if (key?.startsWith(prefix))
+          result.push(key.slice(prefix.length));
+      }
+      return result;
+    }
+    exportAll() {
+      const result = {};
+      for (const key of this.keys()) {
+        const value = this.get(key);
+        if (value !== null)
+          result[key] = value;
+      }
+      return result;
+    }
+    importAll(payload, { replace = false } = {}) {
+      try {
+        if (typeof payload === "string" && byteLength(payload) > this.maxImportBytes) {
+          throw new Error("导入文件超过体积限制");
+        }
+        const parsed = typeof payload === "string" ? JSON.parse(payload) : payload;
+        if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") {
+          throw new Error("导入内容必须是 JSON 对象");
+        }
+        const safe = sanitizeImport(parsed);
+        const entries = Object.entries(safe);
+        const prepared = [];
+        let total = 0;
+        for (const [key, value] of entries) {
+          const physical = this._physicalKey(key);
+          const serialized = JSON.stringify(value);
+          const size = byteLength(serialized);
+          if (size > this.maxValueBytes)
+            throw new Error(`键 ${key} 超过单项体积限制`);
+          total += size;
+          if (total > this.maxImportBytes)
+            throw new Error("导入文件超过体积限制");
+          prepared.push([key, physical, serialized]);
+        }
+        if (replace)
+          this.keys().forEach((key) => this.remove(key));
+        const imported = [];
+        for (const [key, physical, serialized] of prepared) {
+          this.storage.setItem(physical, serialized);
+          imported.push(key);
+        }
+        return { ok: imported.length === prepared.length, imported, error: "" };
+      } catch (error) {
+        return { ok: false, imported: [], error: error.message || "导入失败" };
+      }
+    }
+  }
+
+  // src/core/dataRepository.js
+  class DataRepository {
+    constructor({ win, fetcher, basePath = "../../" } = {}) {
+      this.win = win || globalThis.window || globalThis;
+      this.fetcher = fetcher || this.win.fetch?.bind(this.win) || globalThis.fetch?.bind(globalThis);
+      this.basePath = String(basePath || "./").replace(/\/?$/, "/");
+      this.sources = {};
+    }
+    getStaticData() {
+      const data = this.win.WF_DATA;
+      if (!data || typeof data !== "object")
+        throw new Error("window.WF_DATA 未加载");
+      return {
+        generatedAt: data.generatedAt || "",
+        items: Array.isArray(data.items) ? data.items : [],
+        quests: Array.isArray(data.quests) ? data.quests : [],
+        groups: Array.isArray(data.groups) ? data.groups : [],
+        questArcs: Array.isArray(data.questArcs) ? data.questArcs : [],
+        ampParts: data.ampParts || {},
+        modular: data.modular || {}
+      };
+    }
+    async fetchJson(url, { optional = false } = {}) {
+      if (typeof this.fetcher !== "function") {
+        if (optional)
+          return null;
+        throw new Error("当前环境不支持 fetch");
+      }
+      try {
+        const response = await this.fetcher(url, { headers: { Accept: "application/json" } });
+        if (!response?.ok)
+          throw new Error(`HTTP ${response?.status || "error"}`);
+        const data = await response.json();
+        if (!data || typeof data !== "object")
+          throw new Error("响应不是 JSON 对象");
+        return data;
+      } catch (error) {
+        if (optional)
+          return null;
+        throw error;
+      }
+    }
+    async _firstJson(kind, candidates, required = false) {
+      for (const [url, source] of candidates) {
+        try {
+          const data = await this.fetchJson(url);
+          this.sources[kind] = source;
+          return data;
+        } catch {}
+      }
+      this.sources[kind] = "unavailable";
+      if (required)
+        throw new Error(`${kind} 数据不可用`);
+      return null;
+    }
+    async initialize() {
+      return this.getStaticData();
+    }
+    _embedded(key) {
+      const bag = this.win?.__SOLRELAY_EMBED__;
+      return bag && typeof bag === "object" ? bag[key] ?? null : null;
+    }
+    async loadMarketJunk({ refresh = false } = {}) {
+      const suffix = refresh ? "?refresh=1" : "";
+      const isFile = this.win?.location?.protocol === "file:";
+      if (!isFile) {
+        const data = await this._firstJson("junk", [
+          [`/api/market/junk${suffix}`, "api"],
+          [`${this.basePath}market/junk.json`, "static"]
+        ]);
+        if (data)
+          return data;
+      }
+      const embedded = this._embedded("junk");
+      if (embedded) {
+        this.sources.junk = "embedded";
+        return embedded;
+      }
+      return null;
+    }
+    async loadMarketBaro({ refresh = false } = {}) {
+      const suffix = refresh ? "?refresh=1" : "";
+      const isFile = this.win?.location?.protocol === "file:";
+      if (!isFile) {
+        const data = await this._firstJson("baro", [
+          [`/api/market/baro${suffix}`, "api"],
+          [`${this.basePath}market/baro.json`, "static"]
+        ]);
+        if (data)
+          return data;
+      }
+      const embedded = this._embedded("baro");
+      if (embedded) {
+        this.sources.baro = "embedded";
+        return embedded;
+      }
+      return null;
+    }
+    async loadBounties({ refresh = false } = {}) {
+      const suffix = refresh ? "?refresh=1" : "";
+      const isFile = this.win?.location?.protocol === "file:";
+      if (!isFile) {
+        const data = await this._firstJson("bounties", [
+          [`/api/bounties${suffix}`, "api"],
+          [`${this.basePath}market/bounties.json`, "static"]
+        ]);
+        if (data)
+          return data;
+      }
+      const embedded = this._embedded("bounties");
+      if (embedded) {
+        this.sources.bounties = "embedded";
+        return embedded;
+      }
+      return null;
+    }
+    async loadWorldState() {
+      if (this.win?.location?.protocol === "file:") {
+        this.sources.worldstate = "offline";
+        return null;
+      }
+      const data = await this._firstJson("worldstate", [["/api/worldstate", "api"]]);
+      return data;
+    }
+    async loadAssetConfigs() {
+      const isFile = this.win?.location?.protocol === "file:";
+      let manifest = null;
+      let models3d = null;
+      if (!isFile) {
+        [manifest, models3d] = await Promise.all([
+          this.fetchJson(`${this.basePath}assets/manifest.json`, { optional: true }),
+          this.fetchJson(`${this.basePath}assets/3d/catalog.json`, { optional: true })
+        ]);
+      }
+      manifest = manifest || this._embedded("manifest") || {};
+      models3d = models3d || this._embedded("models3d") || [];
+      return { manifest, models3d };
+    }
+    async loadShowcaseMeta() {
+      const isFile = this.win?.location?.protocol === "file:";
+      if (!isFile) {
+        const remote = await this.fetchJson(`${this.basePath}assets/showcase-meta.json`, { optional: true });
+        if (remote)
+          return remote;
+      }
+      return this._embedded("showcaseMeta") || null;
+    }
+    sourceOf(kind) {
+      return this.sources[kind] || "unavailable";
+    }
+    async refreshAll({ force = false } = {}) {
+      const data = this.getStaticData();
+      const [junk, baro, bounties, worldState, assets] = await Promise.all([
+        this.loadMarketJunk({ refresh: force }),
+        this.loadMarketBaro({ refresh: force }),
+        this.loadBounties({ refresh: force }),
+        this.loadWorldState(),
+        this.loadAssetConfigs()
+      ]);
+      return { data, junk, baro, bounties, worldState, assets };
+    }
+  }
+
+  // src/core/worldStateService.js
+  var CETUS_EPOCH = Date.UTC(2018, 0, 1, 0, 0, 38, 81);
+  var VALLIS_EPOCH = Date.UTC(2018, 10, 10, 8, 13, 48);
+  var DUVIRI_MOODS = [
+    ["sorrow", "悲伤"],
+    ["fear", "恐惧"],
+    ["joy", "喜悦"],
+    ["anger", "愤怒"],
+    ["envy", "嫉妒"]
+  ];
+  function iso(timestamp) {
+    return new Date(timestamp).toISOString().replace(".000Z", "Z");
+  }
+  function cycle(key, name, state, label, start, end, duration, now) {
+    return {
+      key,
+      name,
+      state,
+      label,
+      startedAt: iso(start),
+      expiresAt: iso(end),
+      remainingSeconds: Math.max(0, Math.ceil((end - now) / 1000)),
+      durationSeconds: duration,
+      progress: Math.max(0, Math.min(1, (now - start) / (duration * 1000)))
+    };
+  }
+
+  class WorldStateService {
+    constructor({ clock = () => Date.now(), dataRepo } = {}) {
+      this.clock = clock;
+      this.dataRepo = dataRepo;
+    }
+    computeCycles(nowValue = this.clock()) {
+      const now = Number(nowValue);
+      const cetusIndex = Math.floor((now - CETUS_EPOCH) / 9000000);
+      const cetusStart = CETUS_EPOCH + cetusIndex * 9000000;
+      const day = now - cetusStart < 6000000;
+      const cetusEnd = cetusStart + (day ? 6000000 : 9000000);
+      const cetus = cycle("cetus", "希图斯 / 夜灵平野", day ? "day" : "night", day ? "白昼" : "黑夜", cetusStart, cetusEnd, 9000, now);
+      const cambion = cycle("cambion", "魔胎之境", day ? "fass" : "vome", day ? "Fass" : "Vome", cetusStart, cetusEnd, 9000, now);
+      const vallisIndex = Math.floor((now - VALLIS_EPOCH) / 1600000);
+      const vallisStart = VALLIS_EPOCH + vallisIndex * 1600000;
+      const warm = now - vallisStart < 400000;
+      const vallisEnd = vallisStart + (warm ? 400000 : 1600000);
+      const vallis = cycle("vallis", "奥布山谷", warm ? "warm" : "cold", warm ? "温暖" : "寒冷", vallisStart, vallisEnd, 1600, now);
+      const moodIndex = Math.floor(now / 7200000);
+      const moodStart = moodIndex * 7200000;
+      const [mood, moodLabel] = DUVIRI_MOODS[(moodIndex % 5 + 5) % 5];
+      const duviri = cycle("duviri", "双衍王境", mood, moodLabel, moodStart, moodStart + 7200000, 7200, now);
+      return { cetus, vallis, cambion, duviri };
+    }
+    getCycles(nowValue) {
+      return this.computeCycles(nowValue);
+    }
+    async getSnapshot(remoteOverride) {
+      let remote = remoteOverride;
+      if (remote === undefined) {
+        try {
+          remote = await this.dataRepo?.loadWorldState?.();
+        } catch {
+          remote = null;
+        }
+      }
+      const now = this.clock();
+      const computed = this.computeCycles(now);
+      const remoteCycles = remote?.cycles && typeof remote.cycles === "object" ? remote.cycles : {};
+      const cycles = {};
+      for (const key of Object.keys(computed)) {
+        const candidate = remoteCycles[key];
+        cycles[key] = candidate && candidate.state && candidate.expiresAt ? { ...computed[key], ...candidate } : computed[key];
+      }
+      const hasRemote = Boolean(remote);
+      const notices = hasRemote ? Array.isArray(remote.notices) ? [...remote.notices] : ["周期由确定性公式计算，可离线使用。"] : ["未连接实时世界状态，当前显示完整离线周期推算。", "突击、执刑官猎杀、裂缝与奸商摘要需连接本地服务。"];
+      return {
+        generatedAt: iso(now),
+        fetchedAt: remote?.fetchedAt || iso(now),
+        source: hasRemote ? remote.source || "hybrid" : "offline",
+        cycleSource: "formula",
+        offline: Boolean(remote?.offline) || !hasRemote,
+        stale: Boolean(remote?.stale),
+        cycles,
+        sortie: remote?.sortie || null,
+        archonHunt: remote?.archonHunt || null,
+        fissures: remote?.fissures || { count: 0, active: [], available: false },
+        voidTrader: remote?.voidTrader || null,
+        notices
+      };
+    }
+  }
+
+  // src/core/masteryService.js
+  var STORAGE_KEY = "masteryProgress";
+  var VALID_STATES = new Set([0, 1, 2]);
+  var BLOCKED_KEYS2 = new Set(["__proto__", "constructor", "prototype"]);
+  function compareValues(left, right, key) {
+    if (key === "name")
+      return String(left.name || "").localeCompare(String(right.name || ""), "zh-CN");
+    return Number(left[key] || 0) - Number(right[key] || 0);
+  }
+
+  class MasteryService {
+    constructor({ storage, items = [], groups = [] } = {}) {
+      this.storage = storage;
+      this.setCatalog(items, groups);
+      this.states = this._load();
+    }
+    setCatalog(items = [], groups = []) {
+      this.items = Array.isArray(items) ? items : [];
+      this.groups = Array.isArray(groups) ? groups : [];
+      this.byId = new Map(this.items.map((item) => [item.id, item]));
+      if (this.states)
+        this._prune();
+    }
+    _load() {
+      const stored = this.storage?.get?.(STORAGE_KEY, {}) || {};
+      const source = stored.states && typeof stored.states === "object" ? stored.states : stored;
+      const states = {};
+      for (const [id, value] of Object.entries(source)) {
+        if (this.byId.has(id) && VALID_STATES.has(Number(value)))
+          states[id] = Number(value);
+      }
+      return states;
+    }
+    _prune() {
+      for (const id of Object.keys(this.states)) {
+        if (!this.byId.has(id))
+          delete this.states[id];
+      }
+    }
+    _save() {
+      return this.storage?.set?.(STORAGE_KEY, { version: 1, states: this.states }) ?? false;
+    }
+    getState(id) {
+      return this.states[id] || 0;
+    }
+    setState(id, state) {
+      const value = Number(state);
+      if (!this.byId.has(id) || !VALID_STATES.has(value))
+        return false;
+      if (value === 0)
+        delete this.states[id];
+      else
+        this.states[id] = value;
+      this._save();
+      return true;
+    }
+    cycleState(id) {
+      if (!this.byId.has(id))
+        return -1;
+      const next = (this.getState(id) + 1) % 3;
+      this.setState(id, next);
+      return next;
+    }
+    getStats() {
+      const stats = { total: this.items.length, untouched: 0, built: 0, mastered: 0, masteryPoints: 0 };
+      for (const item of this.items) {
+        const state = this.getState(item.id);
+        if (state === 0)
+          stats.untouched += 1;
+        if (state >= 1)
+          stats.built += 1;
+        if (state === 2) {
+          stats.mastered += 1;
+          stats.masteryPoints += Number(item.points || 0);
+        }
+      }
+      const pts = stats.masteryPoints;
+      if (pts < 2250000) {
+        stats.mr = Math.floor(Math.sqrt(pts / 2500));
+        stats.nextMrPoints = 2500 * (stats.mr + 1) * (stats.mr + 1);
+        stats.mrLabel = `MR ${stats.mr}`;
+      } else {
+        const lr = Math.floor((pts - 2250000) / 147500);
+        stats.mr = 30 + lr;
+        stats.nextMrPoints = 2250000 + (lr + 1) * 147500;
+        stats.mrLabel = lr > 0 ? `LR ${lr}` : "MR 30";
+      }
+      stats.nextMrRemaining = Math.max(0, stats.nextMrPoints - pts);
+      return stats;
+    }
+    getGroupStats() {
+      const stats = {};
+      for (const group of this.groups) {
+        stats[group.k] = { key: group.k, name: group.n, total: 0, built: 0, mastered: 0, points: 0 };
+      }
+      for (const item of this.items) {
+        const key = item.group || "other";
+        stats[key] ||= { key, name: key, total: 0, built: 0, mastered: 0, points: 0 };
+        const state = this.getState(item.id);
+        stats[key].total += 1;
+        if (state >= 1)
+          stats[key].built += 1;
+        if (state === 2) {
+          stats[key].mastered += 1;
+          stats[key].points += Number(item.points || 0);
+        }
+      }
+      return stats;
+    }
+    getMissingDependencies(id) {
+      const item = this.byId.get(id);
+      if (!item)
+        return [];
+      return (item.deps || []).filter(([dependencyId]) => this.getState(dependencyId) < 1).map(([dependencyId, count]) => ({ id: dependencyId, count, item: this.byId.get(dependencyId) || null }));
+    }
+    query({ group = "all", status = "all", search = "", sort = "name", order = "asc" } = {}) {
+      const needle = String(search || "").trim().toLowerCase();
+      const rows = this.items.filter((item) => {
+        const state = this.getState(item.id);
+        if (group !== "all" && item.group !== group)
+          return false;
+        if (status === "untouched" && state !== 0)
+          return false;
+        if (status === "built" && state !== 1)
+          return false;
+        if (status === "mastered" && state !== 2)
+          return false;
+        if (status === "notMastered" && state === 2)
+          return false;
+        if (status === "needsDependency" && !this.getMissingDependencies(item.id).length)
+          return false;
+        if (status === "craftable" && this.getMissingDependencies(item.id).length)
+          return false;
+        if (!needle)
+          return true;
+        return [item.name, item.en, item.type, item.sub, item.owner].some((field) => String(field || "").toLowerCase().includes(needle));
+      });
+      const direction = order === "desc" ? -1 : 1;
+      return rows.sort((left, right) => {
+        let result;
+        if (sort === "state")
+          result = this.getState(left.id) - this.getState(right.id);
+        else if (sort === "dependencies")
+          result = (left.deps?.length || 0) - (right.deps?.length || 0);
+        else
+          result = compareValues(left, right, sort);
+        return result * direction || String(left.name).localeCompare(String(right.name), "zh-CN");
+      });
+    }
+    getDependencyTree(id, ancestors = new Set) {
+      const item = this.byId.get(id);
+      if (!item)
+        return null;
+      if (ancestors.has(id))
+        return { item, count: 1, state: this.getState(id), children: [], cyclic: true };
+      const nextAncestors = new Set(ancestors).add(id);
+      const children = (item.deps || []).map(([dependencyId, count]) => ({
+        ...this.getDependencyTree(dependencyId, nextAncestors),
+        count,
+        state: this.getState(dependencyId)
+      }));
+      return { item, count: 1, state: this.getState(id), children };
+    }
+    getUsedFor(id) {
+      return this.items.filter((item) => (item.deps || []).some(([dependencyId]) => dependencyId === id)).map((item) => ({
+        item,
+        count: item.deps.find(([dependencyId]) => dependencyId === id)?.[1] || 1,
+        state: this.getState(item.id)
+      }));
+    }
+    exportJSON() {
+      return JSON.stringify({ version: 1, states: this.states }, null, 2);
+    }
+    importJSON(input) {
+      try {
+        if (typeof input === "string" && input.length > 1024 * 1024) {
+          throw new Error("导入文件超过 1MB 限制");
+        }
+        const parsed = typeof input === "string" ? JSON.parse(input) : input;
+        const source = parsed?.states && typeof parsed.states === "object" ? parsed.states : parsed;
+        if (!source || Array.isArray(source) || typeof source !== "object")
+          throw new Error("进度格式无效");
+        const next = {};
+        let skipped = 0;
+        for (const [id, rawState] of Object.entries(source)) {
+          const validInt = typeof rawState === "number" && Number.isInteger(rawState) && VALID_STATES.has(rawState);
+          if (BLOCKED_KEYS2.has(id) || !this.byId.has(id) || !validInt) {
+            skipped += 1;
+            continue;
+          }
+          if (rawState > 0)
+            next[id] = rawState;
+        }
+        this.states = next;
+        this._save();
+        return { ok: true, imported: Object.keys(next).length, skipped, error: "" };
+      } catch (error) {
+        return { ok: false, imported: 0, skipped: 0, error: error.message || "导入失败" };
+      }
+    }
+  }
+
+  // src/core/marketService.js
+  var JUNK_KEY = "market.junk";
+  var BARO_KEY = "market.baro";
+  function finiteNumber(value) {
+    if (value === null || value === undefined || value === "")
+      return null;
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+  function sortValue(row, key) {
+    if (key === "name")
+      return String(row.zh || row.en || "").toLowerCase();
+    if (key === "tier")
+      return String(row.tier || "");
+    return finiteNumber(row[key]);
+  }
+
+  class MarketService {
+    constructor({ storage } = {}) {
+      this.storage = storage;
+    }
+    ingestJunk(snapshot) {
+      if (!snapshot || !Array.isArray(snapshot.items))
+        return false;
+      return this.storage?.set?.(JUNK_KEY, snapshot) ?? false;
+    }
+    getJunkSnapshot() {
+      return this.storage?.get?.(JUNK_KEY, null) || null;
+    }
+    ingestBaro(snapshot) {
+      if (!snapshot || !Array.isArray(snapshot.inventory))
+        return false;
+      return this.storage?.set?.(BARO_KEY, snapshot) ?? false;
+    }
+    getBaroSnapshot() {
+      return this.storage?.get?.(BARO_KEY, null) || null;
+    }
+    filterJunk(snapshot, { tier = "all", search = "", sort = "dpp", order = "desc" } = {}) {
+      if (!snapshot || !Array.isArray(snapshot.items)) {
+        return { ...snapshot || {}, items: [], visibleCount: 0 };
+      }
+      const needle = String(search || "").trim().toLowerCase();
+      const rows = snapshot.items.filter((item) => {
+        if (tier !== "all" && item.tier !== tier)
+          return false;
+        if (!needle)
+          return true;
+        return [item.zh, item.en, item.rootZh, item.slug].some((field) => String(field || "").toLowerCase().includes(needle));
+      });
+      const direction = order === "asc" ? 1 : -1;
+      rows.sort((left, right) => {
+        const a = sortValue(left, sort);
+        const b = sortValue(right, sort);
+        if (typeof a === "string" || typeof b === "string") {
+          return String(a ?? "").localeCompare(String(b ?? ""), "zh-CN") * direction;
+        }
+        if (a == null && b == null)
+          return 0;
+        if (a == null)
+          return 1;
+        if (b == null)
+          return -1;
+        return (a - b) * direction;
+      });
+      return { ...snapshot, items: rows, visibleCount: rows.length };
+    }
+    suggestedRate(snapshot = this.getJunkSnapshot()) {
+      const direct = finiteNumber(snapshot?.suggestedRate);
+      if (direct && direct > 0)
+        return direct;
+      const gold = snapshot?.tiers?.find?.((tier) => tier.key === "gold");
+      const reference = finiteNumber(gold?.refPrice);
+      return reference && reference > 0 ? Math.round(100 / reference * 100) / 100 : null;
+    }
+    compareBaro(baro, { rate = null, junkSnapshot = null, auto = false } = {}) {
+      const resolvedRate = finiteNumber(rate) > 0 ? finiteNumber(rate) : auto ? this.suggestedRate(junkSnapshot || this.getJunkSnapshot()) : null;
+      const rows = (baro?.inventory || []).map((item) => {
+        const ducats = finiteNumber(item.ducats);
+        const platCost = finiteNumber(item.market?.lowestSell);
+        const criticalRate = ducats > 0 && platCost > 0 ? ducats / platCost : null;
+        const coinCost = ducats != null && resolvedRate ? ducats / resolvedRate : null;
+        let conclusion = "unknown";
+        if (coinCost != null && platCost != null && criticalRate != null) {
+          if (Math.abs(resolvedRate - criticalRate) <= 0.01)
+            conclusion = "even";
+          else
+            conclusion = resolvedRate > criticalRate ? "coin" : "plat";
+        }
+        const savings = coinCost != null && platCost != null ? platCost - coinCost : null;
+        const slug = String(item.slug || "").trim();
+        const tradable = Boolean(slug);
+        const wfmUrl = tradable ? `https://warframe.market/zh-hans/items/${encodeURIComponent(slug)}` : "";
+        return {
+          ...item,
+          slug,
+          tradable,
+          wfmUrl,
+          coinCost: coinCost == null ? null : Math.round(coinCost * 100) / 100,
+          platCost,
+          criticalRate: criticalRate == null ? null : Math.round(criticalRate * 100) / 100,
+          savings: savings == null ? null : Math.round(savings * 100) / 100,
+          conclusion,
+          conclusionLabel: {
+            coin: "币买更省",
+            plat: "白金更省",
+            even: "两者相当",
+            unknown: "不可交易"
+          }[conclusion]
+        };
+      });
+      rows.sort((a, b) => Number(b.tradable) - Number(a.tradable) || (b.savings ?? -9999) - (a.savings ?? -9999));
+      const summary = { coin: 0, plat: 0, even: 0, unknown: 0, tradable: 0 };
+      rows.forEach((row) => {
+        summary[row.conclusion] += 1;
+        if (row.tradable)
+          summary.tradable += 1;
+      });
+      return { rate: resolvedRate, auto, rows, summary };
+    }
+    getTopTradableBaro(baro, { rate = null, junkSnapshot = null, limit = 5 } = {}) {
+      const cmp = this.compareBaro(baro, {
+        rate,
+        junkSnapshot,
+        auto: !(Number(rate) > 0)
+      });
+      const tradablePriced = cmp.rows.filter((r) => r.tradable && r.platCost != null && r.ducats > 0);
+      const coinDeals = tradablePriced.filter((r) => (r.savings ?? -1) > 0);
+      const pool = coinDeals.length >= limit ? coinDeals : tradablePriced;
+      return {
+        ...cmp,
+        rows: pool.slice(0, limit)
+      };
+    }
+  }
+
+  // src/core/questService.js
+  var STORAGE_KEY2 = "quests.completed";
+
+  class QuestService {
+    constructor({ storage, quests = [], questArcs = [] } = {}) {
+      this.storage = storage;
+      this.quests = Array.isArray(quests) ? quests : [];
+      this.questArcs = Array.isArray(questArcs) ? questArcs : [];
+      this.byId = new Map(this.quests.map((quest) => [quest.id, quest]));
+      const saved = this.storage?.get?.(STORAGE_KEY2, []);
+      this.completed = new Set((Array.isArray(saved) ? saved : []).filter((id) => this.byId.has(id)));
+    }
+    setCatalog(quests = [], questArcs = []) {
+      this.quests = Array.isArray(quests) ? quests : [];
+      this.questArcs = Array.isArray(questArcs) ? questArcs : [];
+      this.byId = new Map(this.quests.map((quest) => [quest.id, quest]));
+      this.completed = new Set([...this.completed].filter((id) => this.byId.has(id)));
+      this._save();
+    }
+    _save() {
+      return this.storage?.set?.(STORAGE_KEY2, [...this.completed]) ?? false;
+    }
+    isDone(id) {
+      return this.completed.has(id);
+    }
+    getStatus(id) {
+      const quest = this.byId.get(id);
+      if (!quest)
+        return "blocked";
+      if (this.isDone(id))
+        return "done";
+      const missing = (quest.prereqs || []).filter((prereq) => !this.isDone(prereq));
+      return missing.length ? "blocked" : "ready";
+    }
+    getMissingPrerequisites(id) {
+      const quest = this.byId.get(id);
+      return (quest?.prereqs || []).filter((prereq) => !this.isDone(prereq));
+    }
+    list({ arc = "all", cat = "all", status = "all", search = "" } = {}) {
+      const needle = String(search || "").trim().toLowerCase();
+      return this.quests.filter((quest) => {
+        if (arc !== "all" && quest.arc !== arc)
+          return false;
+        if (cat !== "all" && quest.cat !== cat)
+          return false;
+        if (status !== "all" && this.getStatus(quest.id) !== status)
+          return false;
+        if (!needle)
+          return true;
+        return [quest.name, quest.en, quest.desc].some((field) => String(field || "").toLowerCase().includes(needle));
+      }).map((quest) => ({
+        ...quest,
+        status: this.getStatus(quest.id),
+        missingPrerequisites: this.getMissingPrerequisites(quest.id)
+      }));
+    }
+    _collectPrerequisites(id, ordered, visiting) {
+      const quest = this.byId.get(id);
+      if (!quest || this.completed.has(id) || visiting.has(id))
+        return;
+      visiting.add(id);
+      for (const prereq of quest.prereqs || []) {
+        this._collectPrerequisites(prereq, ordered, visiting);
+      }
+      visiting.delete(id);
+      ordered.push(id);
+    }
+    complete(id, { withPrerequisites = true } = {}) {
+      if (!this.byId.has(id))
+        return { ok: false, completed: [] };
+      if (this.completed.has(id))
+        return { ok: true, completed: [] };
+      const ordered = [];
+      if (withPrerequisites)
+        this._collectPrerequisites(id, ordered, new Set);
+      else if (this.getStatus(id) === "ready")
+        ordered.push(id);
+      if (!ordered.length)
+        return { ok: false, completed: [] };
+      ordered.forEach((questId) => this.completed.add(questId));
+      this._save();
+      return { ok: true, completed: ordered };
+    }
+    uncomplete(id) {
+      if (!this.completed.has(id))
+        return { ok: true, removed: [] };
+      const removed = [];
+      const remove = (questId) => {
+        if (!this.completed.has(questId))
+          return;
+        removed.push(questId);
+        this.completed.delete(questId);
+        for (const quest of this.quests) {
+          if ((quest.prereqs || []).includes(questId))
+            remove(quest.id);
+        }
+      };
+      remove(id);
+      this._save();
+      return { ok: true, removed };
+    }
+    nextMainQuest() {
+      return this.quests.find((quest) => quest.cat === "main" && this.getStatus(quest.id) === "ready") || null;
+    }
+    getStats() {
+      const stats = { total: this.quests.length, done: 0, ready: 0, blocked: 0 };
+      this.quests.forEach((quest) => {
+        stats[this.getStatus(quest.id)] += 1;
+      });
+      return stats;
+    }
+  }
+
+  // src/core/weeklyService.js
+  var STORAGE_KEY3 = "weekly.state";
+  var WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  var TASKS = [
+    { id: "archon-hunt", title: "执刑官猎杀", description: "完成本周三阶段执刑官猎杀，获取执刑官源力石（漂泊者营地解锁）。" },
+    { id: "deep-research", title: "深层科研 / 时光科研", description: "在火卫二解剖圣所或 1999 霍瓦尼亚完成本周科研挑战与高阶奖励。" },
+    { id: "netracells", title: "解剖圣所 · 网细胞 ×5", description: "每周 5 次搜索脉冲，稳定产出执刑官源力石与稀有赋能。" },
+    { id: "teshin-steel-path", title: "泰辛 · 钢铁之路荣誉轮换", description: "在中继站泰辛处用钢铁精华兑换本周限定物品（暗影塑形块蓝图 / 赤毒 / 裂罅解码器等）。" },
+    { id: "iron-wake-palladino", title: "地球·铁醒 帕拉蒂诺兑换", description: "在钢铁防线据点用裂罅碎银兑换本周未开裂罅 MOD、35,000 赤毒与星币。" },
+    { id: "kahl-garrison", title: "漂泊者营地 · 奇普（卡尔驻军）", description: "完成「击破合一众」每周任务获取储备，兑换执刑官 MOD 与武器蓝图。" },
+    { id: "duviri-circuit", title: "双衍王境 · 无尽回廊", description: "推进普通回廊（战甲蓝图）或钢铁之路回廊（灵化之源适配器）每周奖励轨道。" },
+    { id: "nightwave-weekly", title: "午夜电波每周行动", description: "完成午夜电波每周/精英每周行动，积累声望兑换泥炭萃取物、奥罗金催化剂与反应堆。" }
+  ];
+  function weekInfo(now) {
+    const date = new Date(Number(now));
+    const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+    const resetMs = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - daysSinceMonday);
+    const key = new Date(resetMs).toISOString().slice(0, 10);
+    return { key, resetAt: new Date(resetMs).toISOString(), nextResetAt: new Date(resetMs + WEEK_MS).toISOString() };
+  }
+
+  class WeeklyService {
+    constructor({ storage, clock = () => Date.now() } = {}) {
+      this.storage = storage;
+      this.clock = clock;
+    }
+    getWeekKey(now = this.clock()) {
+      return weekInfo(now).key;
+    }
+    _load() {
+      const stored = this.storage?.get?.(STORAGE_KEY3, {}) || {};
+      return {
+        weekKey: String(stored.weekKey || ""),
+        done: Array.isArray(stored.done) ? stored.done : [],
+        history: Array.isArray(stored.history) ? stored.history : []
+      };
+    }
+    _save(state) {
+      return this.storage?.set?.(STORAGE_KEY3, state) ?? false;
+    }
+    _currentState() {
+      const info = weekInfo(this.clock());
+      const state = this._load();
+      if (state.weekKey === info.key)
+        return { state, info };
+      if (state.weekKey) {
+        state.history = [
+          { weekKey: state.weekKey, done: state.done },
+          ...state.history.filter((entry) => entry.weekKey !== state.weekKey)
+        ].slice(0, 12);
+      }
+      state.weekKey = info.key;
+      state.done = [];
+      this._save(state);
+      return { state, info };
+    }
+    getSnapshot() {
+      const { state, info } = this._currentState();
+      const done = new Set(state.done.filter((id) => TASKS.some((task) => task.id === id)));
+      return {
+        ...info,
+        tasks: TASKS.map((task) => ({ ...task, done: done.has(task.id) })),
+        completed: done.size,
+        total: TASKS.length,
+        history: state.history
+      };
+    }
+    setDone(id, done = true) {
+      if (!TASKS.some((task) => task.id === id))
+        return false;
+      const { state } = this._currentState();
+      const values = new Set(state.done);
+      if (done)
+        values.add(id);
+      else
+        values.delete(id);
+      state.done = TASKS.map((task) => task.id).filter((taskId) => values.has(taskId));
+      this._save(state);
+      return true;
+    }
+    toggle(id) {
+      const snapshot = this.getSnapshot();
+      const task = snapshot.tasks.find((entry) => entry.id === id);
+      return task ? this.setDone(id, !task.done) : false;
+    }
+    archiveCurrent() {
+      const { state } = this._currentState();
+      state.history = [{ weekKey: state.weekKey, done: state.done }, ...state.history].slice(0, 12);
+      state.done = [];
+      this._save(state);
+      return state.history[0];
+    }
+  }
+
+  // src/core/newsGuideService.js
+  var VERSION_BRIEF = {
+    edition: "暖阳中继站 · 始源日报",
+    version: "Warframe 国际服简体中文",
+    updatedAt: "2026-12",
+    summary: "术语与配卡严格对齐灰机 Wiki 国际服中文：涵盖全平原赏金监控、主线优先开图路线、824 件军械库精通与实时虚空市集。",
+    highlights: [
+      { title: "萌新开图：主线与接合点绝对优先", detail: "前期以推星图接合点与主线为主，尽早加满研氏族拿生存战甲与主输出武器，不要卡死在平原声望。", tag: "开图" },
+      { title: "每周必做：执刑官、网细胞与泰辛轮换", detail: "执刑官猎杀、解剖圣所网细胞、泰辛钢铁之路荣誉与地球铁醒帕拉蒂诺每周必清。", tag: "周常" },
+      { title: "虚空经济：先查阿耶精华与杜卡德汇率", detail: "巴罗在港先看可交易物品临界汇率；离港期间可关注金垃圾低位囤币。", tag: "市集" }
+    ]
+  };
+  var POPULAR_BUILDS = [
+    {
+      id: "revenant",
+      frame: "Revenant Prime",
+      role: "无敌生存 / 高难通用",
+      mods: ["催眠护盾", "盲怒", "瞬时坚毅", "持久力 Prime", "川流不息 Prime", "简化"],
+      arcanes: ["蜕化·升腾", "赋能·充沛"],
+      playstyle: "核心堆技能强度拉高「催眠皮肤」免伤层数，配集团卡「催眠护盾」为全队兜底，仲裁、执刑官与钢铁之路最稳生存位。"
+    },
+    {
+      id: "wisp",
+      frame: "Wisp Prime",
+      role: "全能辅助 / 移速攻速",
+      mods: ["暗影 聚精会神", "盲怒", "持久力 Prime", "川流不息 Prime", "适应", "融合储能微粒"],
+      arcanes: ["蜕化·升腾", "蜕化·效能"],
+      playstyle: "三色储能微粒提供生命上限、回复、射速攻速与控场电击，兼顾团队生存、跑图效率与裂隙速刷。"
+    },
+    {
+      id: "saryn",
+      frame: "Saryn Prime",
+      role: "大范围清图 / 武器增伤",
+      mods: ["延伸", "过度延展", "暗影 聚精会神", "持久力 Prime", "川流不息 Prime", "翻滚防护"],
+      arcanes: ["蜕化·升腾", "赋能·充沛"],
+      playstyle: "以「毒性孢子」配合「剧毒鞭苔」持续扩散腐蚀伤害，精英圣殿突袭与防御清图标杆。"
+    },
+    {
+      id: "mesa",
+      frame: "Mesa Prime",
+      role: "自动锁敌爆发",
+      mods: ["心志偏狭", "弹指瞬技", "瞬时坚毅", "持久力 Prime", "川流不息 Prime", "适应"],
+      arcanes: ["赋能·迅速", "赋能·充沛"],
+      playstyle: "2 技能「靶场」+ 3 技能「破碎护盾」提供 95% 弹道减伤，4 技能「和平使者」极速倾泻火力清理全场。"
+    }
+  ];
+  var BEGINNER_GUIDE = {
+    principle: "主线剧情 + 星球接合点绝对优先：先把普通星图一路推到塞德娜与虚空，不要在前 20 小时死磕夜灵平野或奥布山谷声望。",
+    mustUnlockEarly: [
+      {
+        title: "① 第一时间加入满研究氏族道场",
+        when: "开局 MR 0–2 立刻做",
+        detail: "建造氏族钥匙进入道场，直接用星币复制 Wukong、Nezha、伊格尼斯·亡魂、各类武器蓝图与龙钥（开火卫二遗迹腐化 MOD 必备）。"
+      },
+      {
+        title: "② 主线优先推进《第二场梦》→《内战》",
+        when: "打通天王星 / 塞德娜接合点",
+        detail: "这两条主线是 Warframe 真正的分水岭：解锁指挥官、专精学派、每日突击与裂罅（紫卡）系统，并白送强力近战「破碎的战争之剑」。"
+      },
+      {
+        title: "③ 提前筹备《新纪之战》双硬前置",
+        when: "进入冥王星前就顺手准备",
+        detail: "开启《新纪之战》必须先完成《澎湃狂潮》（造出「航道星舰」）并完成《惊惧之心》（造出「虚空锐将」殁世机甲，材料可在火卫二殁世幽都刷取或交易部件）。提前准备可避免主线卡关！"
+      },
+      {
+        title: "④ 支线《僵局协议》与主线《新纪之战》白送神器",
+        when: "MR 4 起 / 通关新纪之战",
+        detail: "《僵局协议》直接送「驱魔之刃」（全星图通杀回旋刃）；《新纪之战》送「太始弓」（无限弹药高暴击，可直接打钢铁之路）。"
+      }
+    ],
+    starterFrames: [
+      {
+        name: "Wukong",
+        en: "Wukong",
+        mr: 0,
+        role: "首选全能生存甲",
+        source: "氏族道场「Tenno 实验室」直接复制蓝图",
+        reason: "1 技能「天圣双身」自动帮打、2 技能「筋斗行云」高速飞行无视激光并回血、3 技能高护甲 + 3 次被动免死，公认萌新开图最强保姆甲。"
+      },
+      {
+        name: "Rhino",
+        en: "Rhino",
+        mr: 0,
+        role: "零门槛护盾坦克",
+        source: "金星「Fossa」刺杀 Boss 豺狼掉落部件",
+        reason: "2 技能「钢化皮肤」提供独立无敌护盾与完全免控，3 技能「战吼」稳定增伤，不吃稀有 MOD 也能平推整个普通星图。"
+      },
+      {
+        name: "Nezha",
+        en: "Nezha",
+        mr: 0,
+        role: "高机动免控生存",
+        source: "氏族道场「Tenno 实验室」直接复制蓝图",
+        reason: "3 技能「乾坤火圈」提供 90% 减伤并免疫一切异常与击倒，2 技能产血蓝球续航极强，手感轻快。"
+      }
+    ],
+    starterWeapons: [
+      {
+        name: "海克",
+        en: "Hek",
+        mr: 4,
+        slot: "主武器 · 霰弹枪",
+        source: "轨道飞行器商店 25,000 星币买蓝图",
+        reason: "前期单发伤害最扎实的霰弹枪，装上基础伤害与多重射击（进阶配钢铁防线「散射正义」），轻松秒杀全部星球接合点魅影。"
+      },
+      {
+        name: "驱魔之刃",
+        en: "Xoris",
+        mr: 4,
+        slot: "近战 · 回旋刃",
+        source: "金星支线《僵局协议》通关直接赠送",
+        reason: "蓄力投掷后按重击空中引爆，超大范围必触电击异常，一套基础暴击/重击卡即可清穿整个普通星图。"
+      },
+      {
+        name: "伊格尼斯·亡魂",
+        en: "Ignis Wraith",
+        mr: 9,
+        slot: "主武器 · 火焰喷射器",
+        source: "氏族道场「化学实验室」直接复制蓝图",
+        reason: "大范围穿透火焰扫图，不用精准瞄准、推图开箱效率极高，MR 9 必做的主力清图武器。"
+      },
+      {
+        name: "太始弓",
+        en: "Nataruk",
+        mr: 0,
+        slot: "主武器 · 弓箭（进阶）",
+        source: "主线《新纪之战》通关直接赠送（自带催化剂）",
+        reason: "完美蓄力具备极高暴击、无限弹药与无限穿透，拿到后可直接胜任仲裁、执刑官与钢铁之路开荒。"
+      }
+    ]
+  };
+  var BEGINNER_ROADMAP = [
+    { stage: "1 · 启程开图", goal: "地球 → 金星 → 水星 → 火星（主线优先）", tasks: ["完成《觉醒》《沃尔的战利品》，立刻加入满研氏族", "刷金星「豺狼」做 Rhino 或道场直接拿 Wukong", "升到 MR 4 造「海克」，做支线《僵局协议》拿「驱魔之刃」"] },
+    { stage: "2 · 接合点平推", goal: "火卫一 / 谷神星 → 木星 → 土星 → 天王星", tasks: ["沿接合点任务直推主线，火卫二刷遗迹攒基础腐化 MOD（盲怒/瞬时坚毅/弹指瞬技/心志偏狭）", "同步开启《第二场梦》与《内战》，解锁指挥官与突击", "升到 MR 9 在道场复制「伊格尼斯·亡魂」提升清图效率"] },
+    { stage: "3 · 新纪筹备", goal: "提前完成《澎湃狂潮》与《惊惧之心》", tasks: ["建造「航道星舰」并顺手造出「虚空锐将」殁世机甲", "打通冥王星与塞德娜接合点，完成《牺牲》拿 Excalibur Umbra", "推进《新纪之战》领取主力神器「太始弓」"] },
+    { stage: "4 · 扎里曼与仲裁", goal: "清空全部普通星图节点，解锁仲裁与钢铁之路", tasks: ["完成《扎里曼的天使》获取「奏凯」等灵化武器与「蜕化」系列赋能", "打仲裁换取全套「镀层」MOD（如「镀层 分裂膛室」）与「翻滚防护」「适应」", "开启钢铁之路，用泰辛每周轮换与无尽回廊获取灵化之源"] },
+    { stage: "5 · 终局周常", goal: "稳定收割高价值周常与终局配装", tasks: ["每周清执刑官猎杀、解剖圣所网细胞 ×5、深层科研 / 1999 时光科研", "地球·铁醒帕拉蒂诺周常换裂罅，无尽回廊拿核心灵化武器（如灵化托里德）", "结合虚空市集比价与全平原赏金监控按需补齐收藏"] }
+  ];
+  var QUICK_TIPS = [
+    { category: "MOD 基石", title: "优先升满核心基础卡与镀层卡", detail: "膛线/黄蜂螫刺/压迫点先升到 8 级即可省大量内融核心；进仲裁后第一时间换齐「镀层 分裂膛室」「适应」「翻滚防护」。" },
+    { category: "阿耶精华", title: "高效率刷阿耶精华靠平原赏金", detail: "希图斯/奥布山谷/魔胎之境高阶赏金均掉落「阿耶精华」（用于瓦奇娅兑换出库 Prime 遗物），可在「平原赏金」页添加监控。" },
+    { category: "遗物", title: "金部件一定四人光辉轮换", detail: "用虚空光体将遗物精炼至「光辉」后，在招募频道组 4 人同遗物车队，稀有金部件掉率从 10% 跃升至约 34.4%。" },
+    { category: "交易", title: "国际服优先以 Warframe Market 为准", detail: "买卖 Prime 部件、P 卡与赋能先查 WFM 中文站实时在线最低卖单；巴罗在港时高于临界汇率选杜卡德币买更划算。" }
+  ];
+
+  class NewsGuideService {
+    getVersionBrief() {
+      return structuredCloneSafe(VERSION_BRIEF);
+    }
+    getPopularBuilds() {
+      return structuredCloneSafe(POPULAR_BUILDS);
+    }
+    getBeginnerGuide() {
+      return structuredCloneSafe(BEGINNER_GUIDE);
+    }
+    getBeginnerRoadmap() {
+      return structuredCloneSafe(BEGINNER_ROADMAP);
+    }
+    getQuickTips(category = "all") {
+      const tips = category === "all" ? QUICK_TIPS : QUICK_TIPS.filter((tip) => tip.category === category);
+      return structuredCloneSafe(tips);
+    }
+    getAll() {
+      return {
+        version: this.getVersionBrief(),
+        builds: this.getPopularBuilds(),
+        beginnerGuide: this.getBeginnerGuide(),
+        roadmap: this.getBeginnerRoadmap(),
+        tips: this.getQuickTips()
+      };
+    }
+  }
+  function structuredCloneSafe(value) {
+    return typeof structuredClone === "function" ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+  }
+
+  // src/core/assetResolver.js
+  var DEFAULT_WFCD_PRIMARY = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/";
+  var DEFAULT_WFCD_FALLBACK = "https://cdn.warframestat.us/img/";
+  var DEFAULT_WFCD_TERTIARY = "https://cdn.jsdelivr.net/gh/WFCD/warframe-items@master/data/img/";
+  function baseWithSlash(basePath) {
+    return String(basePath || "./").replace(/\/?$/, "/");
+  }
+  function isRemoteOrData(value) {
+    return /^(https?:\/\/|data:image\/)/i.test(String(value || ""));
+  }
+  function isBlockedWfmUrl(url) {
+    return /^https?:\/\/warframe\.market\/static\/assets\//i.test(String(url || ""));
+  }
+  function isLocalHttpServer(win) {
+    try {
+      const proto = win?.location?.protocol;
+      const host = win?.location?.hostname;
+      return (proto === "http:" || proto === "https:") && (host === "127.0.0.1" || host === "localhost");
+    } catch {
+      return false;
+    }
+  }
+
+  class AssetResolver {
+    constructor({ basePath = "../../", manifest = {}, models3d = [], items = [], win = null } = {}) {
+      this.basePath = baseWithSlash(basePath);
+      this.manifest = manifest || {};
+      this.win = win || globalThis.window || null;
+      this.useLocalImgProxy = isLocalHttpServer(this.win);
+      this.localItems = new Set(Array.isArray(this.manifest.localCachedItems) ? this.manifest.localCachedItems : []);
+      this.models3dList = Array.isArray(models3d) ? models3d : [];
+      this.models3dById = new Map(this.models3dList.map((m) => [m.id, m]));
+      this.itemImgByName = new Map;
+      for (const it of Array.isArray(items) ? items : []) {
+        if (!it?.img)
+          continue;
+        if (it.name)
+          this.itemImgByName.set(String(it.name).toLowerCase(), it.img);
+        if (it.en)
+          this.itemImgByName.set(String(it.en).toLowerCase(), it.img);
+      }
+      const cdn = this.manifest.cdn || {};
+      this.wfcdBases = [
+        cdn.wfcdImgBase || DEFAULT_WFCD_PRIMARY,
+        cdn.wfcdImgFallbackBase || DEFAULT_WFCD_FALLBACK,
+        cdn.jsdelivrImgBase || DEFAULT_WFCD_TERTIARY
+      ];
+    }
+    _localPath(relPath) {
+      const safe = safeUrl(relPath);
+      if (!safe)
+        return "";
+      if (isRemoteOrData(safe))
+        return safe;
+      return `${this.basePath}${safe.replace(/^\.?\//, "")}`;
+    }
+    _wfcdUrl(imgName, baseIndex = 0) {
+      if (!imgName)
+        return "";
+      const clean = String(imgName).replace(/^\/+/, "");
+      if (clean.includes("..") || clean.includes("\\"))
+        return "";
+      const base = this.wfcdBases[baseIndex] || DEFAULT_WFCD_PRIMARY;
+      return `${base}${encodeURIComponent(clean).replace(/%2F/g, "/")}`;
+    }
+    _itemUrlCandidates(imgName) {
+      const clean = String(imgName || "").replace(/^\/+/, "");
+      if (!clean || clean.includes("..") || clean.includes("\\"))
+        return [];
+      const urls = [];
+      if (this.localItems.has(clean)) {
+        urls.push(this._localPath(`assets/items/${clean}`));
+      }
+      if (this.useLocalImgProxy) {
+        urls.push(`/api/img/${encodeURIComponent(clean)}`);
+      }
+      for (let i = 0;i < this.wfcdBases.length; i += 1) {
+        urls.push(this._wfcdUrl(clean, i));
+      }
+      return urls;
+    }
+    resolveItemIcon(item = {}, baseIndex = 0) {
+      if (item?.img) {
+        const chain = this._itemUrlCandidates(item.img);
+        return chain[baseIndex] || chain[0] || this.resolveIcon("solrelay-mark");
+      }
+      if (item?.icon && !isBlockedWfmUrl(item.icon)) {
+        return isRemoteOrData(item.icon) ? safeUrl(item.icon) : this._localPath(item.icon);
+      }
+      return this.resolveIcon("solrelay-mark");
+    }
+    resolveItemFallbackChain(item = {}) {
+      const urls = item?.img ? this._itemUrlCandidates(item.img) : [];
+      urls.push(this.resolveIcon("solrelay-mark"));
+      return urls;
+    }
+    resolveMarketIcon(item = {}) {
+      const candidates = [
+        item.rootZh,
+        item.zh?.replace(/\s+(总图|蓝图|机体|头部神经光元|系统|枪管|枪机|枪托|刀刃|握柄|弦|弓臂|链路|外壳|圆盘|护手).*$/, ""),
+        item.en?.replace(/\s+(Blueprint|Chassis|Neuroptics|Systems|Barrel|Receiver|Stock|Blade|Handle|String|Limb|Link|Carapace|Disc|Guard).*$/i, "")
+      ];
+      for (const key of candidates) {
+        const hit = key && this.itemImgByName.get(String(key).trim().toLowerCase());
+        if (hit) {
+          const urls = this._itemUrlCandidates(hit);
+          if (urls[0])
+            return urls[0];
+        }
+      }
+      return this.resolveIcon(item.ducats ? "ducat-coin" : "baro-prism");
+    }
+    resolveIcon(name) {
+      const icons = this.manifest.icons || {};
+      const entry = icons[name];
+      const rel = typeof entry === "string" ? entry : entry?.path || `assets/icons/${name}.svg`;
+      return this._localPath(rel);
+    }
+    resolveGenerated(name) {
+      const raw = String(name || "").replace(/\.png$/i, ".webp");
+      const file = /\.(webp|png|jpg|jpeg|svg)$/i.test(raw) ? raw : `${raw}.webp`;
+      const rel = file.startsWith("assets/") ? file : `assets/generated/${file}`;
+      return this._localPath(rel);
+    }
+    get3dCatalog() {
+      return this.models3dList.map((m) => ({
+        ...m,
+        previewUrl: this._localPath(m.previewPng),
+        blueprintUrl: this._localPath(m.blueprintSvg),
+        glbUrl: this._localPath(m.glb)
+      }));
+    }
+    resolve3d(id, field = "previewPng") {
+      const model = this.models3dById.get(id);
+      if (model && model[field])
+        return this._localPath(model[field]);
+      if (field === "previewPng")
+        return this._localPath(`assets/3d/${id}.png`);
+      if (field === "blueprintSvg")
+        return this._localPath(`assets/3d/${id}-blueprint.svg`);
+      if (field === "glb")
+        return this._localPath(`assets/3d/${id}.glb`);
+      return this.fallbackSvg(id);
+    }
+    getFeaturedItems() {
+      return (Array.isArray(this.manifest.featuredItems) ? this.manifest.featuredItems : []).map((it) => ({
+        ...it,
+        url: this.resolveItemIcon(it)
+      }));
+    }
+    fallbackSvg(label = "SolRelay") {
+      const text = escapeHtml(String(label || "SolRelay").slice(0, 14));
+      const svg = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">',
+        '<defs><radialGradient id="s"><stop stop-color="#fef3c7"/><stop offset="1" stop-color="#d97706"/></radialGradient></defs>',
+        '<rect width="160" height="160" rx="28" fill="#fdf6eb"/>',
+        '<circle cx="80" cy="64" r="32" fill="url(#s)"/>',
+        '<path d="M80 20v12M80 96v12M36 64h12M112 64h12" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>',
+        `<text x="80" y="136" text-anchor="middle" fill="#78350f" font-family="sans-serif" font-size="16" font-weight="600">${text}</text>`,
+        "</svg>"
+      ].join("");
+      return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    }
+    attachFallback(imgEl, itemOrLabel = "SolRelay") {
+      if (!imgEl?.addEventListener)
+        return imgEl;
+      const chain = typeof itemOrLabel === "object" && itemOrLabel?.img ? this.resolveItemFallbackChain(itemOrLabel) : [this.resolveIcon("solrelay-mark"), this.fallbackSvg(String(itemOrLabel || "SolRelay"))];
+      let step = 1;
+      imgEl.addEventListener("error", () => {
+        if (step < chain.length) {
+          imgEl.src = chain[step++];
+        } else {
+          imgEl.src = this.fallbackSvg(typeof itemOrLabel === "object" ? itemOrLabel.name : itemOrLabel);
+        }
+      });
+      return imgEl;
+    }
+  }
+
+  // src/core/bountyWatchService.js
+  var SNAPSHOT_KEY = "bounties.snapshot";
+  var WATCHES_KEY = "bounties.watches";
+  var PREFS_KEY = "bounties.prefs";
+  var NOTIFIED_KEY = "bounties.notified";
+  var PRESET_WATCH_KEYWORDS = [
+    { keyword: "阿耶精华", label: "阿耶精华 (Aya)", plainId: "all" },
+    { keyword: "闪烁体", label: "闪烁体", plainId: "deimos" },
+    { keyword: "家族债券", label: "家族债券", plainId: "vallis" },
+    { keyword: "医学债券", label: "医学债券", plainId: "vallis" },
+    { keyword: "希图斯幽魂", label: "希图斯幽魂", plainId: "cetus" },
+    { keyword: "合一众塑讯块", label: "合一众塑讯块", plainId: "all" },
+    { keyword: "钢铁之路", label: "钢铁之路赏金", plainId: "all" },
+    { keyword: "隔离库", label: "魔胎隔离库", plainId: "deimos" },
+    { keyword: "Xaku", label: "Xaku 部件", plainId: "deimos" },
+    { keyword: "Revenant", label: "Revenant 部件", plainId: "cetus" },
+    { keyword: "Garuda", label: "Garuda 部件", plainId: "vallis" },
+    { keyword: "Gara", label: "Gara 部件", plainId: "cetus" }
+  ];
+  class BountyWatchService {
+    constructor({ storage, win = null, clock = () => Date.now() } = {}) {
+      this.storage = storage;
+      this.win = win || globalThis.window || null;
+      this.clock = clock;
+    }
+    ingestSnapshot(snapshot) {
+      if (!snapshot || !Array.isArray(snapshot.plains))
+        return false;
+      return this.storage?.set?.(SNAPSHOT_KEY, snapshot) ?? false;
+    }
+    getSnapshot() {
+      return this.storage?.get?.(SNAPSHOT_KEY, null) || null;
+    }
+    getWatches() {
+      const saved = this.storage?.get?.(WATCHES_KEY, null);
+      if (!Array.isArray(saved))
+        return [];
+      return saved.filter((w) => w && w.id !== "w-aya" && typeof w.keyword === "string" && w.keyword.trim());
+    }
+    _saveWatches(list) {
+      return this.storage?.set?.(WATCHES_KEY, list.slice(0, 40)) ?? false;
+    }
+    addWatch({ keyword, plainId = "all" } = {}) {
+      const clean = String(keyword || "").trim().slice(0, 60);
+      if (!clean)
+        return { ok: false, reason: "请输入监控关键词（奖励或任务名）" };
+      const list = this.getWatches();
+      const dup = list.find((w) => w.keyword.toLowerCase() === clean.toLowerCase() && w.plainId === plainId);
+      if (dup) {
+        if (!dup.enabled) {
+          dup.enabled = true;
+          this._saveWatches(list);
+        }
+        return { ok: true, watch: dup, duplicate: true };
+      }
+      const watch = {
+        id: `w-${this.clock()}-${Math.random().toString(36).slice(2, 6)}`,
+        keyword: clean,
+        plainId: ["all", "cetus", "vallis", "deimos"].includes(plainId) ? plainId : "all",
+        enabled: true,
+        createdAt: this.clock()
+      };
+      list.unshift(watch);
+      this._saveWatches(list);
+      return { ok: true, watch };
+    }
+    removeWatch(id) {
+      const list = this.getWatches().filter((w) => w.id !== id);
+      this._saveWatches(list);
+      return true;
+    }
+    toggleWatch(id) {
+      const list = this.getWatches();
+      const hit = list.find((w) => w.id === id);
+      if (!hit)
+        return false;
+      hit.enabled = !hit.enabled;
+      this._saveWatches(list);
+      return true;
+    }
+    getPrefs() {
+      const saved = this.storage?.get?.(PREFS_KEY, {}) || {};
+      return {
+        desktopNotify: Boolean(saved.desktopNotify),
+        soundAlert: saved.soundAlert !== false
+      };
+    }
+    setPrefs(patch = {}) {
+      const next = { ...this.getPrefs(), ...patch };
+      this.storage?.set?.(PREFS_KEY, next);
+      return next;
+    }
+    async requestNotificationPermission() {
+      const Notif = this.win?.Notification;
+      if (!Notif)
+        return "unsupported";
+      if (Notif.permission === "granted") {
+        this.setPrefs({ desktopNotify: true });
+        return "granted";
+      }
+      const perm = await Notif.requestPermission();
+      this.setPrefs({ desktopNotify: perm === "granted" });
+      return perm;
+    }
+    getNotificationPermission() {
+      return this.win?.Notification?.permission || "unsupported";
+    }
+    _jobMatchesWatch(job, watch) {
+      if (!watch?.enabled)
+        return false;
+      if (watch.plainId !== "all" && job.plainId !== watch.plainId)
+        return false;
+      const needle = watch.keyword.toLowerCase();
+      const fields = [
+        job.titleZh,
+        job.titleEn,
+        job.tierTag,
+        job.plainNameZh,
+        ...(job.rewards || []).flatMap((r) => [r.zh, r.en])
+      ];
+      return fields.some((f) => String(f || "").toLowerCase().includes(needle));
+    }
+    evaluate(snapshot = this.getSnapshot()) {
+      const plains = Array.isArray(snapshot?.plains) ? snapshot.plains : [];
+      const watches = this.getWatches();
+      const matchedJobIds = new Map;
+      const alerts = [];
+      for (const plain of plains) {
+        for (const job of plain.jobs || []) {
+          const hitWatches = watches.filter((w) => this._jobMatchesWatch(job, w));
+          if (!hitWatches.length)
+            continue;
+          matchedJobIds.set(job.id, hitWatches.map((w) => w.keyword));
+          for (const watch of hitWatches) {
+            alerts.push({
+              key: `${watch.id}::${plain.expiry || "static"}::${job.id}`,
+              watchId: watch.id,
+              keyword: watch.keyword,
+              plainId: plain.id,
+              plainNameZh: plain.nameZh,
+              expiry: plain.expiry || "",
+              job
+            });
+          }
+        }
+      }
+      return { watches, matchedJobIds, alerts, totalAlerts: alerts.length };
+    }
+    triggerNotifications(snapshot = this.getSnapshot()) {
+      const evalRes = this.evaluate(snapshot);
+      const prefs = this.getPrefs();
+      const seen = new Set(this.storage?.get?.(NOTIFIED_KEY, []) || []);
+      const newlyTriggered = evalRes.alerts.filter((a) => !seen.has(a.key));
+      if (!newlyTriggered.length)
+        return { ...evalRes, newlyTriggered: [] };
+      newlyTriggered.forEach((a) => seen.add(a.key));
+      this.storage?.set?.(NOTIFIED_KEY, [...seen].slice(-120));
+      if (prefs.soundAlert)
+        this._playChime();
+      if (prefs.desktopNotify && this.win?.Notification?.permission === "granted") {
+        const top = newlyTriggered[0];
+        const extra = newlyTriggered.length > 1 ? ` 等 ${newlyTriggered.length} 条命中` : "";
+        try {
+          new this.win.Notification(`暖阳中继站 · 平原赏金监控命中`, {
+            body: `【${top.plainNameZh}】${top.job.titleZh} 命中「${top.keyword}」${extra}`
+          });
+        } catch {}
+      }
+      return { ...evalRes, newlyTriggered };
+    }
+    _playChime() {
+      try {
+        const AudioCtx = this.win?.AudioContext || this.win?.webkitAudioContext;
+        if (!AudioCtx)
+          return;
+        const ctx = new AudioCtx;
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.38);
+        });
+      } catch {}
+    }
+  }
+
+  // src/core/container.js
+  var FRESH_TTL_MS = 5 * 60 * 1000;
+  function isFreshSnapshot(snapshot, nowMs) {
+    const ts = Date.parse(snapshot?.fetchedAt || "");
+    return Number.isFinite(ts) && nowMs - ts < FRESH_TTL_MS;
+  }
+  function hasCjkText(value) {
+    return /[\u4e00-\u9fff]/.test(String(value || ""));
+  }
+  function baroLocalizedRatio(snapshot) {
+    const tradable = (snapshot?.inventory || []).filter((it) => it?.slug);
+    if (!tradable.length)
+      return 0;
+    const localized = tradable.filter((it) => hasCjkText(it.zh)).length;
+    return localized / tradable.length;
+  }
+  function pickBetterSnapshot(cached, embedded, { checkBaroLocale = false } = {}) {
+    if (!cached)
+      return embedded || null;
+    if (!embedded)
+      return cached;
+    if (checkBaroLocale) {
+      const cachedRatio = baroLocalizedRatio(cached);
+      const embRatio = baroLocalizedRatio(embedded);
+      if (embRatio > cachedRatio + 0.2)
+        return embedded;
+    }
+    const cTs = Date.parse(cached?.fetchedAt || "") || 0;
+    const eTs = Date.parse(embedded?.fetchedAt || "") || 0;
+    return eTs > cTs ? embedded : cached;
+  }
+  async function createAppContainer(options = {}) {
+    const basePath = String(options.basePath ?? "../../").replace(/\/?$/, "/");
+    const win = options.win || globalThis.window || globalThis;
+    const fetcher = options.fetcher || win.fetch?.bind(win) || globalThis.fetch?.bind(globalThis);
+    const clock = options.clock || (() => Date.now());
+    let browserStorage = null;
+    try {
+      browserStorage = win.localStorage || null;
+    } catch {
+      browserStorage = null;
+    }
+    const storage = new LocalStorageAdapter(browserStorage, { namespace: "solrelay" });
+    const repo = new DataRepository({ win, fetcher, basePath });
+    const initialData = await repo.initialize();
+    const embedded = win?.__SOLRELAY_EMBED__ && typeof win.__SOLRELAY_EMBED__ === "object" ? win.__SOLRELAY_EMBED__ : null;
+    const assetConfig = embedded?.manifest && embedded?.models3d ? { manifest: embedded.manifest, models3d: embedded.models3d } : await repo.loadAssetConfigs();
+    const worldState = new WorldStateService({ clock, dataRepo: repo });
+    const mastery = new MasteryService({
+      storage,
+      items: initialData.items,
+      groups: initialData.groups
+    });
+    const market = new MarketService({ storage });
+    const quests = new QuestService({
+      storage,
+      quests: initialData.quests,
+      questArcs: initialData.questArcs
+    });
+    const weekly = new WeeklyService({ storage, clock });
+    const news = new NewsGuideService;
+    const bounties = new BountyWatchService({ storage, win, clock });
+    const assets = new AssetResolver({
+      basePath,
+      manifest: assetConfig.manifest,
+      models3d: assetConfig.models3d,
+      items: initialData.items,
+      win
+    });
+    let junk = pickBetterSnapshot(market.getJunkSnapshot(), embedded?.junk);
+    if (junk) {
+      market.ingestJunk(junk);
+      repo.sources.junk = "cached";
+    }
+    let baro = pickBetterSnapshot(market.getBaroSnapshot(), embedded?.baro, { checkBaroLocale: true });
+    if (baro) {
+      market.ingestBaro(baro);
+      repo.sources.baro = "cached";
+    }
+    let bountySnap = pickBetterSnapshot(bounties.getSnapshot(), embedded?.bounties);
+    if (bountySnap) {
+      bounties.ingestSnapshot(bountySnap);
+      repo.sources.bounties = "cached";
+    }
+    const cachedWorld = storage.get("worldState.last", null);
+    const initialWorld = await worldState.getSnapshot(cachedWorld || null);
+    async function refreshAll({ force = false } = {}) {
+      const refreshed = await repo.refreshAll({ force });
+      mastery.setCatalog(refreshed.data.items, refreshed.data.groups);
+      quests.setCatalog(refreshed.data.quests, refreshed.data.questArcs);
+      if (refreshed.junk)
+        market.ingestJunk(refreshed.junk);
+      if (refreshed.baro)
+        market.ingestBaro(refreshed.baro);
+      if (refreshed.bounties) {
+        bounties.ingestSnapshot(refreshed.bounties);
+        bounties.triggerNotifications(refreshed.bounties);
+      }
+      if (refreshed.worldState)
+        storage.set("worldState.last", refreshed.worldState);
+      const world = await worldState.getSnapshot(refreshed.worldState);
+      const snapshot = {
+        data: refreshed.data,
+        junk: refreshed.junk || market.getJunkSnapshot(),
+        baro: refreshed.baro || market.getBaroSnapshot(),
+        bounties: refreshed.bounties || bounties.getSnapshot(),
+        worldState: world,
+        sources: { ...repo.sources }
+      };
+      if (typeof win.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        win.dispatchEvent(new CustomEvent("solrelay:data-updated", { detail: snapshot }));
+      }
+      return snapshot;
+    }
+    const initialSnapshot = {
+      data: initialData,
+      junk,
+      baro,
+      bounties: bountySnap,
+      worldState: initialWorld,
+      sources: { ...repo.sources }
+    };
+    const isFile = win?.location?.protocol === "file:";
+    const nowMs = clock();
+    const needsRevalidate = !isFile && (!junk || !baro || !bountySnap || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs));
+    if (needsRevalidate) {
+      Promise.resolve().then(() => refreshAll({ force: false }).catch(() => {}));
+    }
+    return {
+      utils: uiUtils,
+      storage,
+      repo,
+      worldState,
+      mastery,
+      market,
+      quests,
+      weekly,
+      news,
+      bounties,
+      assets,
+      initialSnapshot,
+      refreshAll
+    };
+  }
+
+  // src/core/bountyBoardComponent.js
+  var PLAIN_OPTIONS = [
+    ["all", "全部平原"],
+    ["cetus", "夜灵平野 · 希图斯"],
+    ["vallis", "奥布山谷 · 福尔图娜"],
+    ["deimos", "魔胎之境 · 殁世幽都"]
+  ];
+  function injectStylesOnce() {
+    if (typeof document === "undefined" || document.getElementById("solrelay-bounty-css"))
+      return;
+    const style = document.createElement("style");
+    style.id = "solrelay-bounty-css";
+    style.textContent = `
+    .sb-wrap{display:flex;flex-direction:column;gap:18px}
+    .sb-card{background:var(--bg-card,#FFFDF9);border:1px solid var(--border-sand,#E8DCCB);border-radius:var(--radius-md,8px);padding:18px 20px;box-shadow:var(--shadow-paper,0 2px 10px rgba(41,37,36,.05))}
+    .sb-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+    .sb-title{margin:0;font-family:var(--font-serif,Georgia,serif);font-size:19px;font-weight:700;color:var(--ink,#292524)}
+    .sb-sub{margin:2px 0 0;font-size:12.5px;color:var(--ink-muted,#6B5E52)}
+    .sb-watch-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .sb-input,.sb-select{height:36px;padding:0 12px;border-radius:var(--radius-sm,4px);border:1px solid var(--border-strong,#D2C0A8);background:#fff;color:var(--ink,#292524);font-size:13px}
+    .sb-input{flex:1;min-width:200px}
+    .sb-btn{height:36px;padding:0 14px;border-radius:var(--radius-sm,4px);border:1px solid var(--border-strong,#D2C0A8);background:var(--bg-card,#FFFDF9);color:var(--ink-soft,#443C36);cursor:pointer;font-size:13px;font-weight:600;transition:background .15s,border-color .15s}
+    .sb-btn:hover{background:var(--bg-hover,#EFE4D4)}
+    .sb-btn-primary{background:var(--terracotta,#C2410C);border-color:var(--terracotta,#C2410C);color:#FFFDF9}
+    .sb-btn-primary:hover{background:#9A3412;border-color:#9A3412}
+    .sb-btn-sm{height:28px;padding:0 10px;font-size:12px}
+    .sb-btn-active{background:var(--amber-soft,#FEF3C7);border-color:var(--amber,#D97706);color:var(--amber-text,#B45309)}
+    .sb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+    .sb-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;border:1px solid var(--border-sand,#E8DCCB);background:var(--bg-tint,#F3EBE0);color:var(--ink-soft,#443C36);cursor:pointer}
+    .sb-chip:hover{border-color:var(--amber,#D97706)}
+    .sb-chip.is-hit{background:var(--terracotta-soft,#FFEDD5);border-color:var(--terracotta,#C2410C);color:var(--terracotta,#C2410C);font-weight:600}
+    .sb-chip.is-off{opacity:.5;text-decoration:line-through}
+    .sb-chip-x{border:none;background:none;color:inherit;cursor:pointer;font-weight:700;padding:0 2px}
+    .sb-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .sb-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:var(--radius-sm,4px);border:1px solid var(--border-sand,#E8DCCB);background:var(--bg-card,#FFFDF9);color:var(--ink-soft,#443C36);font-size:13px;font-weight:600;cursor:pointer}
+    .sb-tab.is-active{background:var(--ink,#292524);border-color:var(--ink,#292524);color:#FFFDF9}
+    .sb-plain-grid{display:flex;flex-direction:column;gap:16px}
+    .sb-plain-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border-sand,#E8DCCB);margin-bottom:14px}
+    .sb-plain-id{display:flex;align-items:center;gap:10px}
+    .sb-plain-id img{width:28px;height:28px}
+    .sb-jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+    .sb-job{border:1px solid var(--border-sand,#E8DCCB);border-radius:var(--radius-md,8px);padding:13px 14px;background:var(--bg-card,#FFFDF9);display:flex;flex-direction:column;gap:8px}
+    .sb-job.is-matched{border-color:var(--terracotta,#C2410C);background:#FFF9F2}
+    .sb-job-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+    .sb-job-title{font-size:14.5px;font-weight:700;color:var(--ink,#292524)}
+    .sb-job-en{font-size:11.5px;color:var(--ink-muted,#6B5E52)}
+    .sb-badges{display:flex;flex-wrap:wrap;gap:5px}
+    .sb-badge{font-size:11px;padding:2px 7px;border-radius:2px;background:var(--bg-tint,#F3EBE0);color:var(--ink-soft,#443C36);font-weight:600}
+    .sb-badge.sp{background:#FEE2E2;color:#991B1B}
+    .sb-badge.narmer{background:var(--amber-soft,#FEF3C7);color:var(--amber-text,#B45309)}
+    .sb-badge.vault{background:#E0F2FE;color:#075985}
+    .sb-badge.hit{background:var(--terracotta,#C2410C);color:#FFFDF9}
+    .sb-rewards{display:flex;flex-wrap:wrap;gap:5px}
+    .sb-rw{font-size:11.5px;padding:3px 8px;border-radius:4px;border:1px solid var(--border-sand,#E8DCCB);background:var(--bg-paper,#FAF6F0);color:var(--ink-soft,#443C36);cursor:pointer}
+    .sb-rw:hover{border-color:var(--amber,#D97706);background:var(--amber-soft,#FEF3C7)}
+    .sb-rw.is-hit{background:var(--terracotta-soft,#FFEDD5);border-color:var(--terracotta,#C2410C);color:var(--terracotta,#C2410C);font-weight:700}
+  `;
+    document.head.appendChild(style);
+  }
+  function createBountyBoardComponent({ bounties, assets, utils, onNotify } = {}) {
+    const esc = utils.escapeHtml;
+    const state = { plainFilter: "all", search: "", onlyMatched: false, addPlain: "all" };
+    function expiryCountdown(expiry) {
+      const ms = Date.parse(expiry || "") - Date.now();
+      return Number.isFinite(ms) && ms > 0 ? utils.formatCountdown(Math.floor(ms / 1000)) : "轮换中";
+    }
+    function render(mountEl, { onRefresh } = {}) {
+      if (!mountEl)
+        return;
+      injectStylesOnce();
+      const snap = bounties.getSnapshot();
+      const evalRes = bounties.evaluate(snap);
+      const prefs = bounties.getPrefs();
+      const perm = bounties.getNotificationPermission();
+      const plains = Array.isArray(snap?.plains) ? snap.plains : [];
+      const needle = state.search.trim().toLowerCase();
+      const watchesHtml = evalRes.watches.length ? `<div class="sb-chips">
+          <span class="sb-sub" style="margin:0">我的监控：</span>
+          ${evalRes.watches.map((w) => {
+        const hitCount = evalRes.alerts.filter((a) => a.watchId === w.id).length;
+        const plainLbl = PLAIN_OPTIONS.find(([k]) => k === w.plainId)?.[1]?.split("·")[0]?.trim() || "全部";
+        return `<span class="sb-chip ${hitCount ? "is-hit" : ""} ${w.enabled ? "" : "is-off"}">
+              <span data-sb-toggle-watch="${esc(w.id)}" title="点击暂停或恢复监控">${esc(w.keyword)} · ${esc(plainLbl)}${hitCount ? ` (${hitCount})` : ""}</span>
+              <button type="button" class="sb-chip-x" data-sb-del-watch="${esc(w.id)}" aria-label="删除监控">×</button>
+            </span>`;
+      }).join("")}
+        </div>` : "";
+      const presetsHtml = PRESET_WATCH_KEYWORDS.map((p) => `<button type="button" class="sb-chip" data-sb-preset-kw="${esc(p.keyword)}" data-sb-preset-plain="${esc(p.plainId)}">+ ${esc(p.label)}</button>`).join("");
+      const filteredPlains = plains.filter((p) => state.plainFilter === "all" || p.id === state.plainFilter).map((plain) => {
+        const jobs = (plain.jobs || []).filter((job) => {
+          if (state.onlyMatched && !evalRes.matchedJobIds.has(job.id))
+            return false;
+          if (!needle)
+            return true;
+          return [job.titleZh, job.titleEn, job.tierTag, ...(job.rewards || []).flatMap((r) => [r.zh, r.en])].some((v) => String(v || "").toLowerCase().includes(needle));
+        });
+        return { ...plain, jobs };
+      });
+      const plainsHtml = filteredPlains.map((plain) => `
+      <section class="sb-card">
+        <div class="sb-plain-head">
+          <div class="sb-plain-id">
+            <img src="${esc(assets.resolveIcon(plain.icon || "cetus-sun"))}" alt="${esc(plain.nameZh)}" />
+            <div>
+              <h3 class="sb-title" style="font-size:16.5px">${esc(plain.nameZh)}</h3>
+              <div class="sb-sub">${esc(plain.factionZh)} · 当前 ${plain.jobs.length} 项赏金</div>
+            </div>
+          </div>
+          <div class="sb-badges">
+            <span class="sb-badge">本轮剩余 <strong class="mono" data-sb-expiry="${esc(plain.expiry || "")}">${esc(expiryCountdown(plain.expiry))}</strong></span>
+          </div>
+        </div>
+        <div class="sb-jobs">
+          ${plain.jobs.length ? plain.jobs.map((job) => {
+        const matchedKws = evalRes.matchedJobIds.get(job.id) || [];
+        const isHit = matchedKws.length > 0;
+        const tagCls = job.isSteelPath ? "sp" : job.isNarmer ? "narmer" : job.isVault ? "vault" : "";
+        return `<article class="sb-job ${isHit ? "is-matched" : ""}">
+              <div class="sb-job-top">
+                <div>
+                  <div class="sb-job-title">${esc(job.titleZh)}</div>
+                  <div class="sb-job-en">${esc(job.titleEn)} · Lv.${utils.formatNumber(job.minLevel)}-${utils.formatNumber(job.maxLevel)} · 声望 ${utils.formatNumber(job.standing)}</div>
+                </div>
+                <button type="button" class="sb-btn sb-btn-sm" data-sb-watch-job="${esc(job.titleZh)}" data-sb-watch-plain="${esc(plain.id)}" title="加入监控提醒">监控</button>
+              </div>
+              <div class="sb-badges">
+                <span class="sb-badge ${tagCls}">${esc(job.tierTag)}</span>
+                <span class="sb-badge">${utils.formatNumber(job.stages)} 阶段</span>
+                ${matchedKws.map((k) => `<span class="sb-badge hit">命中 · ${esc(k)}</span>`).join("")}
+              </div>
+              <div class="sb-rewards" title="点击任意奖励一键添加监控">
+                ${(job.rewards || []).map((rw) => {
+          const rwHit = matchedKws.some((k) => rw.zh.toLowerCase().includes(k.toLowerCase()) || rw.en.toLowerCase().includes(k.toLowerCase()));
+          return `<button type="button" class="sb-rw ${rwHit ? "is-hit" : ""}" data-sb-watch-job="${esc(rw.zh.replace(/^\d[\d,]*×\s*/, ""))}" data-sb-watch-plain="${esc(plain.id)}">${esc(rw.zh)}</button>`;
+        }).join("")}
+              </div>
+            </article>`;
+      }).join("") : '<div class="sb-sub">当前筛选条件下暂无赏金任务。</div>'}
+        </div>
+      </section>
+    `).join("");
+      mountEl.innerHTML = `
+      <div class="sb-wrap">
+        <section class="sb-card">
+          <div class="sb-head">
+            <div>
+              <h2 class="sb-title">全平原赏金任务监控</h2>
+              <p class="sb-sub">同步夜灵平野、奥布山谷、魔胎之境全部赏金与掉落池；点击任意奖励或输入关键词即可添加监控。</p>
+            </div>
+            <div class="sb-tabs">
+              ${evalRes.totalAlerts ? `<button type="button" class="sb-btn sb-btn-sm ${state.onlyMatched ? "sb-btn-active" : ""}" data-sb-only-matched="1">${state.onlyMatched ? "显示全部" : `仅看命中 (${evalRes.totalAlerts})`}</button>` : ""}
+              <button type="button" class="sb-btn sb-btn-sm" data-sb-toggle-sound="1">${prefs.soundAlert ? "提示音：开" : "提示音：关"}</button>
+              <button type="button" class="sb-btn sb-btn-sm" data-sb-req-notif="1">${perm === "granted" && prefs.desktopNotify ? "桌面通知：已开" : "开启桌面通知"}</button>
+              ${onRefresh ? '<button type="button" class="sb-btn sb-btn-sm sb-btn-primary" data-sb-refresh="1">刷新赏金</button>' : ""}
+            </div>
+          </div>
+          <form class="sb-watch-form" id="sbWatchForm">
+            <input type="text" class="sb-input" id="sbWatchInput" placeholder="输入想监控的奖励或任务名（如 阿耶精华 / 闪烁体 / 家族债券 / Xaku）…" />
+            <select class="sb-select" id="sbWatchPlain">
+              ${PLAIN_OPTIONS.map(([k, lbl]) => `<option value="${k}" ${state.addPlain === k ? "selected" : ""}>${esc(lbl)}</option>`).join("")}
+            </select>
+            <button type="submit" class="sb-btn sb-btn-primary">添加监控</button>
+          </form>
+          ${watchesHtml}
+          <div class="sb-chips"><span class="sb-sub" style="margin:0">常用监控：</span>${presetsHtml}</div>
+        </section>
+
+        <section class="sb-card" style="padding:12px 18px">
+          <div class="sb-head" style="margin-bottom:0">
+            <div class="sb-tabs">
+              ${PLAIN_OPTIONS.map(([k, lbl]) => `<button type="button" class="sb-tab ${state.plainFilter === k ? "is-active" : ""}" data-sb-plain="${k}">${esc(lbl)}</button>`).join("")}
+            </div>
+            <input type="search" class="sb-input" id="sbFilterSearch" style="max-width:260px" placeholder="检索任务或掉落奖励…" value="${esc(state.search)}" />
+          </div>
+        </section>
+
+        <div class="sb-plain-grid">${plainsHtml || '<div class="sb-card">暂未获取到平原赏金数据，请点击刷新赏金。</div>'}</div>
+      </div>`;
+      mountEl.querySelector("#sbWatchForm")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = mountEl.querySelector("#sbWatchInput");
+        const plainSel = mountEl.querySelector("#sbWatchPlain");
+        state.addPlain = plainSel?.value || "all";
+        const res = bounties.addWatch({ keyword: input?.value || "", plainId: state.addPlain });
+        if (res.ok) {
+          const trig = bounties.triggerNotifications();
+          onNotify?.(`已添加监控「${res.watch.keyword}」${trig.alerts.some((a) => a.watchId === res.watch.id) ? "（当前已命中）" : ""}`);
+          render(mountEl, { onRefresh });
+        }
+      });
+      const onSearch = utils.debounce((val) => {
+        state.search = val;
+        render(mountEl, { onRefresh });
+        const el = mountEl.querySelector("#sbFilterSearch");
+        if (el) {
+          el.focus();
+          el.setSelectionRange(val.length, val.length);
+        }
+      }, 180);
+      mountEl.querySelector("#sbFilterSearch")?.addEventListener("input", (e) => onSearch(e.target.value));
+      mountEl.onclick = async (e) => {
+        const pTab = e.target.closest("[data-sb-plain]");
+        if (pTab) {
+          state.plainFilter = pTab.dataset.sbPlain;
+          return render(mountEl, { onRefresh });
+        }
+        if (e.target.closest("[data-sb-only-matched]")) {
+          state.onlyMatched = !state.onlyMatched;
+          return render(mountEl, { onRefresh });
+        }
+        const delBtn = e.target.closest("[data-sb-del-watch]");
+        if (delBtn) {
+          bounties.removeWatch(delBtn.dataset.sbDelWatch);
+          if (!bounties.evaluate().totalAlerts)
+            state.onlyMatched = false;
+          return render(mountEl, { onRefresh });
+        }
+        const togBtn = e.target.closest("[data-sb-toggle-watch]");
+        if (togBtn) {
+          bounties.toggleWatch(togBtn.dataset.sbToggleWatch);
+          return render(mountEl, { onRefresh });
+        }
+        const preset = e.target.closest("[data-sb-preset-kw]");
+        if (preset) {
+          const res = bounties.addWatch({ keyword: preset.dataset.sbPresetKw, plainId: preset.dataset.sbPresetPlain || "all" });
+          if (res.ok) {
+            bounties.triggerNotifications();
+            onNotify?.(`已监控「${res.watch.keyword}」`);
+            render(mountEl, { onRefresh });
+          }
+          return;
+        }
+        const watchJob = e.target.closest("[data-sb-watch-job]");
+        if (watchJob) {
+          const res = bounties.addWatch({ keyword: watchJob.dataset.sbWatchJob, plainId: watchJob.dataset.sbWatchPlain || "all" });
+          if (res.ok) {
+            bounties.triggerNotifications();
+            onNotify?.(`已添加监控「${res.watch.keyword}」`);
+            render(mountEl, { onRefresh });
+          }
+          return;
+        }
+        if (e.target.closest("[data-sb-toggle-sound]")) {
+          bounties.setPrefs({ soundAlert: !prefs.soundAlert });
+          return render(mountEl, { onRefresh });
+        }
+        if (e.target.closest("[data-sb-req-notif]")) {
+          const permRes = await bounties.requestNotificationPermission();
+          onNotify?.(permRes === "granted" ? "桌面通知已开启" : "浏览器未授予桌面通知权限，将使用站内高亮");
+          return render(mountEl, { onRefresh });
+        }
+        if (e.target.closest("[data-sb-refresh]") && onRefresh) {
+          await onRefresh();
+          bounties.triggerNotifications();
+          render(mountEl, { onRefresh });
+        }
+      };
+    }
+    function tick(mountEl) {
+      mountEl?.querySelectorAll("[data-sb-expiry]").forEach((el) => {
+        el.textContent = expiryCountdown(el.dataset.sbExpiry);
+      });
+    }
+    return { render, tick };
+  }
+
+  // src/views/headerTickerView.js
+  var CHANNELS = [
+    { id: "frontpage", label: "今日头版" },
+    { id: "bounties", label: "平原赏金" },
+    { id: "arsenal", label: "军械库图鉴" },
+    { id: "market", label: "虚空市集" },
+    { id: "quests", label: "任务与开图" },
+    { id: "weekly", label: "周常与配卡" }
+  ];
+  var CYCLE_META = [
+    { key: "cetus", short: "希图斯" },
+    { key: "vallis", short: "奥布山谷" },
+    { key: "cambion", short: "魔胎之境" },
+    { key: "duviri", short: "双衍螺旋" }
+  ];
+  var RELAY_ZH = {
+    "Larunda Relay (Mercury)": "水星·拉伦达中继站",
+    "Strata Relay (Earth)": "地球·斯特拉塔中继站",
+    "Kronia Relay (Saturn)": "土星·克罗尼亚中继站",
+    "Orcus Relay (Pluto)": "冥王星·奥克斯中继站",
+    "Vesper Relay (Venus)": "金星·维斯珀中继站"
+  };
+  function localizeRelay(location) {
+    return RELAY_ZH[location] || location || "中继站";
+  }
+  function computeBaroSummary(baro, formatCountdown) {
+    if (!baro)
+      return { status: "巴罗待同步", countdown: "--:--:--" };
+    const now = Date.now();
+    const exp = baro.expiry ? Date.parse(baro.expiry) : NaN;
+    const act = baro.activation ? Date.parse(baro.activation) : NaN;
+    const place = localizeRelay(baro.location);
+    if (baro.active && Number.isFinite(exp) && exp > now) {
+      return { status: `巴罗在港 · ${place}`, countdown: formatCountdown((exp - now) / 1000) };
+    }
+    if (Number.isFinite(act) && act > now) {
+      return { status: `巴罗返航 · ${place}`, countdown: formatCountdown((act - now) / 1000) };
+    }
+    return { status: `巴罗商队 · ${place}`, countdown: `${(baro.inventory || []).length} 件` };
+  }
+  function createHeaderTickerView({
+    tickerEl,
+    mastheadEl,
+    worldState,
+    mastery,
+    market,
+    assets,
+    utils,
+    onNavigate,
+    onRefresh
+  }) {
+    const { escapeHtml, formatCountdown, formatNumber } = utils;
+    let activeChannel = "frontpage";
+    let refreshing = false;
+    let lastSources = {};
+    function renderMrInner() {
+      const stats = mastery.getStats();
+      const pct = stats.total ? Math.round(stats.mastered / stats.total * 100) : 0;
+      return `
+      <span class="mr-badge">${escapeHtml(stats.mrLabel)}</span>
+      <span class="mr-meta">
+        <span class="mr-counts">
+          <span>精通 ${formatNumber(stats.mastered)}/${formatNumber(stats.total)}</span>
+          <span>${pct}%</span>
+        </span>
+        <span class="mr-bar"><span class="mr-bar-fill" style="width:${pct}%"></span></span>
+      </span>
+    `;
+    }
+    function buildTickerSegment() {
+      const cycles = worldState.computeCycles();
+      const baro = market.getBaroSnapshot();
+      const junk = market.getJunkSnapshot();
+      const baroInfo = computeBaroSummary(baro, formatCountdown);
+      const goldTier = junk?.tiers?.find?.((t) => t.key === "gold");
+      const rate = market.suggestedRate(junk);
+      const cycleHtml = CYCLE_META.map(({ key, short }) => {
+        const c = cycles[key];
+        return `
+        <span class="ticker-chip" data-ticker-cycle="${key}">
+          <strong>${escapeHtml(short)}</strong>
+          <span data-cycle-label>${escapeHtml(c?.label || "—")}</span>
+          <span class="ticker-mono" data-cycle-time>${escapeHtml(formatCountdown(c?.remainingSeconds))}</span>
+        </span>
+      `;
+      }).join('<span class="ticker-sep" aria-hidden="true">·</span>');
+      const goldLabel = goldTier?.refPrice != null ? `金垃圾参考 ${escapeHtml(formatNumber(goldTier.refPrice, 2))}p${rate ? ` (${escapeHtml(formatNumber(rate, 2))} 币/p)` : ""}` : "金垃圾行情待同步";
+      return `
+      <div class="ticker-group">
+        ${cycleHtml}
+        <span class="ticker-sep" aria-hidden="true">·</span>
+        <span class="ticker-chip" data-ticker-baro>
+          <strong data-baro-label>${escapeHtml(baroInfo.status)}</strong>
+          <span class="ticker-mono" data-baro-time>${escapeHtml(baroInfo.countdown)}</span>
+        </span>
+        <span class="ticker-sep" aria-hidden="true">·</span>
+        <span class="ticker-chip"><strong>${goldLabel}</strong></span>
+        <span class="ticker-sep" aria-hidden="true">·</span>
+        <span class="ticker-chip"><strong>开图提醒</strong> <span>主线优先，提前备好航道星舰与虚空锐将</span></span>
+        <span class="ticker-sep" aria-hidden="true">·</span>
+      </div>
+    `;
+    }
+    function renderTicker() {
+      const seg = buildTickerSegment();
+      tickerEl.innerHTML = `
+      <div class="ticker-inner">
+        <span class="ticker-flag"><span class="ticker-dot"></span>始源快讯</span>
+        <div class="ticker-viewport" title="鼠标悬停可暂停滚动">
+          <div class="ticker-track">
+            ${seg}
+            ${seg}
+          </div>
+        </div>
+      </div>
+    `;
+    }
+    function renderMasthead() {
+      const today = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "short" }).format(new Date);
+      const modeLabel = lastSources.junk === "api" || lastSources.worldstate === "api" ? "在线实时模式" : "离线快照 · 确定性时钟";
+      const markUrl = assets.resolveIcon("solrelay-mark");
+      const tabsHtml = CHANNELS.map((ch) => `
+      <button type="button" class="channel-tab${ch.id === activeChannel ? " is-active" : ""}"
+        data-channel="${ch.id}" aria-current="${ch.id === activeChannel ? "page" : "false"}">
+        ${escapeHtml(ch.label)}
+      </button>
+    `).join("");
+      mastheadEl.innerHTML = `
+      <div class="masthead-topline">
+        <span>SOLRELAY 始源日报 · ${escapeHtml(today)} · ${escapeHtml(modeLabel)}</span>
+        <span class="masthead-topline-note">国际服简体中文 · 对齐灰机 Wiki 译名</span>
+      </div>
+      <div class="masthead-main">
+        <button type="button" class="brand-lockup" data-channel="frontpage" aria-label="返回今日头版">
+          <img class="brand-mark" src="${escapeHtml(markUrl)}" alt="暖阳中继站徽标" width="42" height="42">
+          <span>
+            <h1 class="brand-title">暖阳中继站 <span>· SolRelay</span></h1>
+            <p class="brand-sub">始源星系每日情报与天诺军械库</p>
+          </span>
+        </button>
+        <nav class="channel-nav" aria-label="频道导航">${tabsHtml}</nav>
+        <div class="masthead-right">
+          <button type="button" class="btn btn-sm masthead-sync" data-action="refresh" ${refreshing ? "disabled" : ""} title="手动刷新行情、赏金与世界状态">
+            ${refreshing ? "同步中…" : "同步实况"}
+          </button>
+          <button type="button" class="mr-capsule" data-channel="arsenal" title="点击进入军械库图鉴" id="mr-capsule">
+            ${renderMrInner()}
+          </button>
+        </div>
+      </div>
+    `;
+    }
+    mastheadEl.addEventListener("click", (event) => {
+      const refreshBtn = event.target.closest('[data-action="refresh"]');
+      if (refreshBtn) {
+        onRefresh?.();
+        return;
+      }
+      const navBtn = event.target.closest("[data-channel]");
+      if (navBtn) {
+        onNavigate?.(navBtn.dataset.channel);
+      }
+    });
+    function render(snapshot) {
+      if (snapshot?.sources)
+        lastSources = snapshot.sources;
+      renderTicker();
+      renderMasthead();
+    }
+    function setActiveChannel(channel) {
+      activeChannel = channel;
+      mastheadEl.querySelectorAll(".channel-tab").forEach((btn) => {
+        const isCurrent = btn.dataset.channel === channel;
+        btn.classList.toggle("is-active", isCurrent);
+        btn.setAttribute("aria-current", isCurrent ? "page" : "false");
+      });
+    }
+    function updateMrCapsule() {
+      const el = mastheadEl.querySelector("#mr-capsule");
+      if (el)
+        el.innerHTML = renderMrInner();
+    }
+    function setRefreshing(next) {
+      refreshing = Boolean(next);
+      const btn = mastheadEl.querySelector('[data-action="refresh"]');
+      if (btn) {
+        btn.disabled = refreshing;
+        btn.textContent = refreshing ? "同步中…" : "同步实况";
+      }
+    }
+    function tick(cycles, baro) {
+      for (const { key } of CYCLE_META) {
+        const c = cycles[key];
+        if (!c)
+          continue;
+        tickerEl.querySelectorAll(`[data-ticker-cycle="${key}"]`).forEach((node) => {
+          const lbl = node.querySelector("[data-cycle-label]");
+          const tm = node.querySelector("[data-cycle-time]");
+          if (lbl)
+            lbl.textContent = c.label;
+          if (tm)
+            tm.textContent = formatCountdown(c.remainingSeconds);
+        });
+      }
+      const info = computeBaroSummary(baro, formatCountdown);
+      tickerEl.querySelectorAll("[data-ticker-baro]").forEach((baroNode) => {
+        const lbl = baroNode.querySelector("[data-baro-label]");
+        const tm = baroNode.querySelector("[data-baro-time]");
+        if (lbl)
+          lbl.textContent = info.status;
+        if (tm)
+          tm.textContent = info.countdown;
+      });
+    }
+    return { render, setActiveChannel, updateMrCapsule, setRefreshing, tick };
+  }
+
+  // src/views/frontpageView.js
+  var WORLD_ROWS = [
+    ["cetus", "cetus-sun", "100m 白昼 / 50m 黑夜"],
+    ["vallis", "vallis-thermia", "6m40s 温暖 / 20m 寒冷"],
+    ["cambion", "deimos-wyrm", "100m Fass / 50m Vome"],
+    ["duviri", "duviri-spiral", "每 2 小时心境轮换"]
+  ];
+  function createFrontpageView({
+    rootEl,
+    worldState,
+    mastery,
+    market,
+    quests,
+    weekly,
+    news,
+    assets,
+    utils,
+    onNavigate,
+    onOpenItem
+  }) {
+    const { escapeHtml, formatCountdown, formatNumber } = utils;
+    let active3dId = "";
+    let curioMode = "preview";
+    let bound = false;
+    const findItem = (name) => {
+      const key = String(name || "").toLowerCase();
+      return mastery.items.find((it) => String(it.name || "").toLowerCase() === key || String(it.en || "").toLowerCase() === key);
+    };
+    function renderCurioBox() {
+      const catalog = assets.get3dCatalog();
+      if (!catalog.length)
+        return '<p class="curio-desc">暂无 3D 器物目录。</p>';
+      const cur = catalog.find((m) => m.id === active3dId) || catalog[0];
+      active3dId = cur.id;
+      const isBp = curioMode === "blueprint";
+      return `
+      <div class="curio-tabs">${catalog.map((m) => `<button type="button" class="curio-tab${m.id === cur.id ? " is-active" : ""}" data-curio-id="${escapeHtml(m.id)}">${escapeHtml(m.nameZh.slice(0, 4))}</button>`).join("")}</div>
+      <div class="curio-stage"><img src="${escapeHtml(isBp ? cur.blueprintUrl : cur.previewUrl)}" alt="${escapeHtml(cur.nameZh)}" loading="lazy"></div>
+      <div class="curio-mode-bar">
+        <strong>${escapeHtml(cur.nameZh)}</strong>
+        <button type="button" class="btn btn-sm btn-amber" data-curio-toggle>${isBp ? "切换 3D 实景" : "查看工程蓝图"}</button>
+      </div>
+      <p class="curio-desc">${escapeHtml(cur.desc)}</p>
+      <div class="quest-rewards" style="margin-top:8px;">
+        <span class="tag-pill">${escapeHtml(cur.category)}</span>
+        <span class="tag-pill">${formatNumber(cur.stats?.triangles || 0)} 三角面</span>
+        <span class="tag-pill tag-pill--olive">${formatNumber(cur.stats?.parts || 0)} 构件</span>
+      </div>`;
+    }
+    function renderWeeklyMini() {
+      const snap = weekly.getSnapshot();
+      const rows = snap.tasks.map((t) => `
+      <label class="weekly-check${t.done ? " is-done" : ""}">
+        <input type="checkbox" data-weekly-id="${escapeHtml(t.id)}" ${t.done ? "checked" : ""}>
+        <span><strong>${escapeHtml(t.title)}</strong><span>${escapeHtml(t.description)}</span></span>
+      </label>`).join("");
+      return `<div class="side-panel__head"><h3>本周必做速勾</h3><span class="tag-pill tag-pill--olive">${snap.completed}/${snap.total}</span></div><div class="weekly-mini-list">${rows}</div>`;
+    }
+    function render() {
+      const brief = news.getVersionBrief();
+      const leadBuild = news.getPopularBuilds()[1] || news.getPopularBuilds()[0];
+      const baro = market.getBaroSnapshot();
+      const baroCmp = market.compareBaro(baro, { auto: true });
+      const bestBaro = baroCmp.rows.filter((r) => r.conclusion === "coin" && r.savings != null).sort((a, b) => b.savings - a.savings)[0];
+      const nextQuest = quests.nextMainQuest();
+      const qStats = quests.getStats();
+      const cycles = worldState.computeCycles();
+      const buildItem = findItem(leadBuild?.frame);
+      const spotlights = assets.getFeaturedItems().map((fi) => ({ fi, matched: findItem(fi.name) })).filter((x) => x.matched).slice(0, 4);
+      const hlHtml = (brief.highlights || []).map((hl) => `<div class="hero-hl"><strong>[${escapeHtml(hl.tag)}] ${escapeHtml(hl.title)}</strong><span>${escapeHtml(hl.detail)}</span></div>`).join("");
+      const cyclesHtml = WORLD_ROWS.map(([key, icon, sub]) => {
+        const c = cycles[key];
+        const pct = Math.round((c?.progress || 0) * 100);
+        return `
+        <div class="cycle-row" data-live-cycle="${key}">
+          <div class="cycle-row__top">
+            <img class="cycle-row__icon" src="${escapeHtml(assets.resolveIcon(icon))}" alt="${escapeHtml(c?.name || key)}">
+            <span class="cycle-row__name">${escapeHtml(c?.name || key)} <span class="tag-pill tag-pill--amber" data-cycle-label>${escapeHtml(c?.label || "—")}</span></span>
+            <span class="cycle-row__time" data-cycle-time>${escapeHtml(formatCountdown(c?.remainingSeconds))}</span>
+          </div>
+          <div class="cycle-progress"><span data-cycle-bar style="width:${pct}%"></span></div>
+          <div style="font-size:11px;color:var(--ink-muted);margin-top:4px;">${escapeHtml(sub)}</div>
+        </div>`;
+      }).join("");
+      const spotlightHtml = spotlights.map(({ fi, matched }) => `
+      <button type="button" class="spotlight-card" data-open-item="${escapeHtml(matched.id)}">
+        <img src="${escapeHtml(assets.resolveItemIcon(matched))}" alt="${escapeHtml(matched.name)}" data-fb-name="${escapeHtml(matched.name)}" data-fb-img="${escapeHtml(matched.img || "")}">
+        <span><strong>${escapeHtml(matched.name)}</strong><span>${escapeHtml(fi.curationRole || fi.type)}</span></span>
+      </button>`).join("");
+      const RELAY_ZH = {
+        "Larunda Relay (Mercury)": "水星 · 拉伦达中继站",
+        "Strata Relay (Earth)": "地球 · 斯特拉塔中继站",
+        "Kronia Relay (Saturn)": "土星 · 克罗尼亚中继站",
+        "Orcus Relay (Pluto)": "冥王星 · 奥克斯中继站",
+        "Vesper Relay (Venus)": "金星 · 维斯珀中继站"
+      };
+      const baroLoc = RELAY_ZH[baro?.location] || baro?.location || "虚空中继站";
+      const actMs = baro?.activation ? Date.parse(baro.activation) - Date.now() : NaN;
+      const baroAway = !baro?.active && !(baro?.inventory || []).length;
+      const baroHeadline = baroAway ? Number.isFinite(actMs) && actMs > 0 ? `返航倒计时 ${formatCountdown(actMs / 1000)}` : "巴罗筹备返航中" : `${baroCmp.summary.coin} 件可交易币买更省`;
+      const baroCopy = bestBaro ? `首推可交易「${escapeHtml(bestBaro.zh || bestBaro.en)}」：按建议汇率（${formatNumber(baroCmp.rate, 2)} 币/p）折合 ${formatNumber(bestBaro.coinCost, 1)}p，较市价省 ${formatNumber(bestBaro.savings, 1)}p。` : baroAway ? `虚空商人目前尚未抵达，下期将现身「${escapeHtml(baroLoc)}」。离港期间可先刷虚空裂缝或囤低价金垃圾备好杜卡德。` : `共收录 ${formatNumber(baroCmp.summary.tradable)} 件可交易奸商商品，支持自定义汇率直达 WFM 中文站比价。`;
+      const starterGuide = news.getBeginnerGuide();
+      const pickFrames = (starterGuide?.starterFrames || []).slice(0, 2).map((f) => ({ ...f, item: findItem(f.en) }));
+      const pickWeapons = (starterGuide?.starterWeapons || []).slice(0, 3).map((w) => ({ ...w, item: findItem(w.en) }));
+      const gearButtonsHtml = [
+        ...pickFrames.map((f) => `<button type="button" class="mini-gear-btn" data-open-item="${escapeHtml(f.item?.id || "")}">甲 · ${escapeHtml(f.name)}</button>`),
+        ...pickWeapons.map((w) => `<button type="button" class="mini-gear-btn" data-open-item="${escapeHtml(w.item?.id || "")}">武 · ${escapeHtml(w.name)}</button>`)
+      ].join("");
+      rootEl.innerHTML = `
+      <div class="frontpage-grid">
+        <div class="frontpage-lead">
+          <article class="hero-story">
+            <div class="hero-story__media">
+              <img class="hero-story__img" src="${escapeHtml(assets.resolveGenerated("hero-cetus-dawn"))}" alt="晨曦希图斯奥罗金高塔">
+              <div class="hero-story__scrim"></div>
+              <div class="hero-story__content">
+                <span class="hero-kicker">${escapeHtml(brief.version)} · 焦点速报</span>
+                <h2 class="hero-title">${escapeHtml(brief.edition)}：Tau 远征、周常收益与虚空商情全览</h2>
+                <p class="hero-summary">${escapeHtml(brief.summary)}</p>
+                <div class="hero-highlights">${hlHtml}</div>
+              </div>
+            </div>
+          </article>
+
+          <section>
+            <div class="section-rule">
+              <div><span class="section-kicker">EDITORS' PICKS</span><h3>编辑精选专栏</h3></div>
+              <span style="font-size:12px;color:var(--ink-muted);">每日严选配卡、虚空商队与星图进度指南</span>
+            </div>
+            <div class="picks-grid">
+              <article class="paper-card pick-card">
+                <div class="pick-card__head">
+                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveItemIcon(buildItem || { img: "WispPrime.png" }))}" alt="${escapeHtml(leadBuild?.frame || "Wisp Prime")}" data-fb-name="${escapeHtml(leadBuild?.frame || "")}" data-fb-img="${escapeHtml(buildItem?.img || "WispPrime.png")}">
+                  <div><span class="tag-pill tag-pill--amber">热门配卡</span><h4>${escapeHtml(leadBuild?.frame || "Wisp Prime")} · ${escapeHtml(leadBuild?.role || "")}</h4></div>
+                </div>
+                <p>${escapeHtml(leadBuild?.playstyle || "")}</p>
+                <div class="pick-card__foot"><span>核心 MOD ${(leadBuild?.mods || []).length} 张</span><button type="button" class="btn btn-sm" data-goto="weekly">完整配卡 →</button></div>
+              </article>
+              <article class="paper-card pick-card">
+                <div class="pick-card__head">
+                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon("baro-prism"))}" alt="巴罗奸商">
+                  <div><span class="tag-pill tag-pill--terracotta">巴罗速递</span><h4>${escapeHtml(baroHeadline)}</h4></div>
+                </div>
+                <p>${baroCopy}</p>
+                <div class="pick-card__foot"><span>${escapeHtml(baroLoc)}</span><button type="button" class="btn btn-sm" data-goto="market" data-subtab="${baroAway ? "junk" : "baro"}">${baroAway ? "看金垃圾 →" : "进入比价 →"}</button></div>
+              </article>
+              <article class="paper-card pick-card">
+                <div class="pick-card__head">
+                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon("solrelay-mark"))}" alt="萌新开图主线优先">
+                  <div><span class="tag-pill tag-pill--olive">萌新开图 · 主线优先</span><h4>${nextQuest ? `优先推主线：${escapeHtml(nextQuest.name)}` : "主线已全部达成"}</h4></div>
+                </div>
+                <p>沿星球接合点直推主线（尽早加满研氏族、提前备航道星舰与虚空锐将）。建议搭配高生存战甲 + 主力输出武器平稳开荒：</p>
+                <div class="mini-gear-row">${gearButtonsHtml}</div>
+                <div class="pick-card__foot"><span>任务进度 ${qStats.done}/${qStats.total}</span><button type="button" class="btn btn-sm" data-goto="quests">开图攻略 →</button></div>
+              </article>
+            </div>
+          </section>
+
+          <section>
+            <div class="section-rule">
+              <div><span class="section-kicker">FEATURED ARMORY</span><h3>典藏战甲图鉴速览</h3></div>
+              <button type="button" class="btn btn-sm" data-goto="arsenal">浏览全部 ${formatNumber(mastery.items.length)} 件装备 →</button>
+            </div>
+            <div class="spotlight-grid">${spotlightHtml}</div>
+          </section>
+        </div>
+
+        <aside class="frontpage-side" aria-label="始源实况边栏">
+          <section class="paper-card side-panel">
+            <div class="side-panel__head"><h3>四界实时时钟</h3><span class="tag-pill tag-pill--amber">每秒同步</span></div>
+            <div class="cycle-list">${cyclesHtml}</div>
+          </section>
+          <section class="paper-card side-panel" id="frontpage-weekly-box">${renderWeeklyMini()}</section>
+          <section class="paper-card side-panel">
+            <div class="side-panel__head"><h3>3D 典藏器物速览</h3><span class="tag-pill">Orokin CAD</span></div>
+            <div id="frontpage-curio-box">${renderCurioBox()}</div>
+          </section>
+        </aside>
+      </div>`;
+      rootEl.querySelectorAll("img[data-fb-img]").forEach((img) => {
+        assets.attachFallback(img, { name: img.dataset.fbName, img: img.dataset.fbImg });
+      });
+      if (bound)
+        return;
+      bound = true;
+      rootEl.addEventListener("click", (e) => {
+        if (!rootEl.querySelector(".frontpage-grid"))
+          return;
+        const g = e.target.closest("[data-goto]");
+        if (g) {
+          onNavigate?.(g.dataset.goto, { subtab: g.dataset.subtab });
+          return;
+        }
+        const o = e.target.closest("[data-open-item]");
+        if (o?.dataset.openItem) {
+          onOpenItem?.(o.dataset.openItem);
+          return;
+        }
+        const tab = e.target.closest("[data-curio-id]");
+        if (tab) {
+          active3dId = tab.dataset.curioId;
+          const b = rootEl.querySelector("#frontpage-curio-box");
+          if (b)
+            b.innerHTML = renderCurioBox();
+          return;
+        }
+        if (e.target.closest("[data-curio-toggle]")) {
+          curioMode = curioMode === "preview" ? "blueprint" : "preview";
+          const b = rootEl.querySelector("#frontpage-curio-box");
+          if (b)
+            b.innerHTML = renderCurioBox();
+        }
+      });
+      rootEl.addEventListener("change", (e) => {
+        if (!rootEl.querySelector(".frontpage-grid"))
+          return;
+        const cb = e.target.closest("input[data-weekly-id]");
+        if (!cb)
+          return;
+        weekly.toggle(cb.dataset.weeklyId);
+        const b = rootEl.querySelector("#frontpage-weekly-box");
+        if (b)
+          b.innerHTML = renderWeeklyMini();
+      });
+    }
+    function tick(cycles) {
+      for (const [key] of WORLD_ROWS) {
+        const row = rootEl.querySelector(`[data-live-cycle="${key}"]`);
+        const c = cycles[key];
+        if (!row || !c)
+          continue;
+        const lbl = row.querySelector("[data-cycle-label]");
+        const tm = row.querySelector("[data-cycle-time]");
+        const bar = row.querySelector("[data-cycle-bar]");
+        if (lbl)
+          lbl.textContent = c.label;
+        if (tm)
+          tm.textContent = formatCountdown(c.remainingSeconds);
+        if (bar)
+          bar.style.width = `${Math.round((c.progress || 0) * 100)}%`;
+      }
+    }
+    return { render, tick };
+  }
+
+  // src/views/arsenalView.js
+  var STATUS_OPTS = [
+    ["all", "全部状态"],
+    ["notMastered", "未精通"],
+    ["built", "已造"],
+    ["mastered", "已精通"],
+    ["needsDependency", "缺依赖"]
+  ];
+  var SORT_OPTS = [
+    ["name", "按名称"],
+    ["mr", "按段位 MR"],
+    ["points", "按精通经验"],
+    ["state", "按完成态"],
+    ["dependencies", "按制作依赖数"]
+  ];
+  var STATE_LABELS = ["未做", "已造", "已精通"];
+  var PAGE_SIZE = 60;
+  function createArsenalView({ rootEl, mastery, assets, utils, onMasteryChange, onOpenItem }) {
+    const { escapeHtml, formatNumber, debounce } = utils;
+    const state = { group: "all", status: "all", search: "", sort: "name", order: "asc", limit: PAGE_SIZE };
+    let bound = false;
+    function renderGroupTabs() {
+      const gStats = mastery.getGroupStats();
+      const overall = mastery.getStats();
+      const tabs = [{ k: "all", n: "全部装备", m: overall.mastered, t: overall.total }].concat(mastery.groups.map((g) => ({ k: g.k, n: g.n, m: gStats[g.k]?.mastered || 0, t: gStats[g.k]?.total || 0 })));
+      return tabs.map((t) => `<button type="button" class="group-tab${state.group === t.k ? " is-active" : ""}" data-group="${escapeHtml(t.k)}">` + `${escapeHtml(t.n)} <small>${t.m}/${t.t}</small></button>`).join("");
+    }
+    function renderItemCard(item) {
+      const st = mastery.getState(item.id);
+      const missing = mastery.getMissingDependencies(item.id).length;
+      return `
+      <article class="item-card state-${st}">
+        <button type="button" class="item-card__body" data-open-item="${escapeHtml(item.id)}">
+          <img class="item-card__img" src="${escapeHtml(assets.resolveItemIcon(item))}" alt="${escapeHtml(item.name)}" loading="lazy" data-item-id="${escapeHtml(item.id)}">
+          <span class="item-card__info">
+            <span class="item-card__name">${escapeHtml(item.name)}</span>
+            <span class="item-card__en">${escapeHtml(item.en || "")}</span>
+            <span class="item-card__tags">
+              <span class="tag-pill">${escapeHtml(item.type || item.group)}</span>
+              <span class="tag-pill">MR ${formatNumber(item.mr || 0)}</span>
+              <span class="tag-pill">${formatNumber(item.points || 0)} 经验</span>
+              ${missing ? `<span class="tag-pill tag-pill--terracotta">缺 ${missing} 依赖</span>` : ""}
+            </span>
+          </span>
+        </button>
+        <button type="button" class="state-btn state-btn--${st}" data-cycle-id="${escapeHtml(item.id)}" title="点击切换精通状态">${STATE_LABELS[st]}</button>
+      </article>`;
+    }
+    function renderResults() {
+      const box = rootEl.querySelector("#arsenal-results");
+      if (!box)
+        return;
+      const groupsEl = rootEl.querySelector("#arsenal-groups");
+      if (groupsEl)
+        groupsEl.innerHTML = renderGroupTabs();
+      const statsEl = rootEl.querySelector("#arsenal-header-stats");
+      if (statsEl) {
+        const s = mastery.getStats();
+        statsEl.innerHTML = `<span class="tag-pill tag-pill--olive">已精通 ${formatNumber(s.mastered)}</span>` + `<span class="tag-pill tag-pill--amber">已造 ${formatNumber(s.built)}</span>` + `<span class="tag-pill">${escapeHtml(s.mrLabel)} · 距下段还需 ${formatNumber(s.nextMrRemaining)}</span>`;
+      }
+      const rows = mastery.query(state);
+      const visible = rows.slice(0, state.limit);
+      const summaryEl = rootEl.querySelector("#arsenal-summary");
+      if (summaryEl)
+        summaryEl.textContent = `当前筛选命中 ${formatNumber(rows.length)} 件 · 点击右侧徽章循环切换（未做 → 已造 → 已精通），点击条目查看详情抽屉`;
+      if (!rows.length) {
+        box.innerHTML = '<div class="empty-note">当前筛选条件下没有匹配的装备，试试清空搜索词或切换状态筛选。</div>';
+        return;
+      }
+      const rem = rows.length - visible.length;
+      const pager = rem > 0 ? `<div class="pager-bar"><button type="button" class="btn btn-amber" data-arsenal-more>加载更多（剩余 ${formatNumber(rem)} 件）</button>` + `<button type="button" class="btn" data-arsenal-all>显示全部 ${formatNumber(rows.length)} 件</button></div>` : "";
+      box.innerHTML = `<div class="arsenal-grid">${visible.map(renderItemCard).join("")}</div>${pager}`;
+      box.querySelectorAll("img[data-item-id]").forEach((img) => {
+        const item = mastery.byId.get(img.dataset.itemId);
+        if (item)
+          assets.attachFallback(img, item);
+      });
+    }
+    const onSearch = debounce((val) => {
+      state.search = val;
+      state.limit = PAGE_SIZE;
+      renderResults();
+    }, 160);
+    function render() {
+      const stats = mastery.getStats();
+      rootEl.innerHTML = `
+      <section data-view="arsenal">
+        <div class="section-rule">
+          <div><span class="section-kicker">ARSENAL &amp; MASTERY CODEX</span><h2>天诺军械库图鉴 · ${formatNumber(stats.total)} 件装备档案</h2></div>
+          <div class="pill-group" id="arsenal-header-stats"></div>
+        </div>
+        <div id="arsenal-groups" class="group-tabs"></div>
+        <div class="filter-strip">
+          <input type="search" class="search-input" id="arsenal-search" value="${escapeHtml(state.search)}" placeholder="搜索中英文装备名、武器类型（如 战甲、步枪、Prime）…">
+          <div class="pill-group" id="arsenal-status-pills">
+            ${STATUS_OPTS.map(([id, lbl]) => `<button type="button" class="filter-pill${state.status === id ? " is-active" : ""}" data-status="${id}">${escapeHtml(lbl)}</button>`).join("")}
+          </div>
+          <select class="select-input" id="arsenal-sort" aria-label="排序字段">
+            ${SORT_OPTS.map(([id, lbl]) => `<option value="${id}" ${state.sort === id ? "selected" : ""}>${escapeHtml(lbl)}</option>`).join("")}
+          </select>
+          <button type="button" class="btn btn-sm" id="arsenal-order" data-toggle-order>${state.order === "asc" ? "升序 ↑" : "降序 ↓"}</button>
+        </div>
+        <p id="arsenal-summary" style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);"></p>
+        <div id="arsenal-results"></div>
+      </section>`;
+      renderResults();
+      if (bound)
+        return;
+      bound = true;
+      rootEl.addEventListener("input", (e) => {
+        if (e.target.id === "arsenal-search")
+          onSearch(e.target.value);
+      });
+      rootEl.addEventListener("change", (e) => {
+        if (e.target.id === "arsenal-sort") {
+          state.sort = e.target.value;
+          renderResults();
+        }
+      });
+      rootEl.addEventListener("click", (e) => {
+        if (!rootEl.querySelector('[data-view="arsenal"]'))
+          return;
+        const g = e.target.closest("[data-group]");
+        if (g) {
+          state.group = g.dataset.group;
+          state.limit = PAGE_SIZE;
+          renderResults();
+          return;
+        }
+        const st = e.target.closest("[data-status]");
+        if (st) {
+          state.status = st.dataset.status;
+          state.limit = PAGE_SIZE;
+          rootEl.querySelectorAll("#arsenal-status-pills [data-status]").forEach((b) => b.classList.toggle("is-active", b.dataset.status === state.status));
+          renderResults();
+          return;
+        }
+        if (e.target.closest("[data-toggle-order]")) {
+          state.order = state.order === "asc" ? "desc" : "asc";
+          const btn = rootEl.querySelector("#arsenal-order");
+          if (btn)
+            btn.textContent = state.order === "asc" ? "升序 ↑" : "降序 ↓";
+          renderResults();
+          return;
+        }
+        const cyc = e.target.closest("[data-cycle-id]");
+        if (cyc) {
+          mastery.cycleState(cyc.dataset.cycleId);
+          onMasteryChange?.();
+          renderResults();
+          return;
+        }
+        const open = e.target.closest("[data-open-item]");
+        if (open?.dataset.openItem) {
+          onOpenItem?.(open.dataset.openItem);
+          return;
+        }
+        if (e.target.closest("[data-arsenal-more]")) {
+          state.limit += PAGE_SIZE;
+          renderResults();
+          return;
+        }
+        if (e.target.closest("[data-arsenal-all]")) {
+          state.limit = mastery.items.length;
+          renderResults();
+        }
+      });
+    }
+    return { render };
+  }
+
+  // src/views/marketView.js
+  var JUNK_SORTS = [
+    ["dpp", "杜卡德/白金比"],
+    ["median", "中位价"],
+    ["wa", "加权均价"],
+    ["volume", "成交量"],
+    ["ducats", "杜卡德"],
+    ["name", "名称"]
+  ];
+  var VERDICTS = [
+    ["tradable", "仅可交易"],
+    ["coin", "币买更省"],
+    ["plat", "白金更省"],
+    ["even", "两者相当"],
+    ["all", "全部"],
+    ["unknown", "不可交易"]
+  ];
+  var RELAY_ZH2 = {
+    "Larunda Relay (Mercury)": "水星 · 拉伦达中继站",
+    "Strata Relay (Earth)": "地球 · 斯特拉塔中继站",
+    "Kronia Relay (Saturn)": "土星 · 克罗尼亚中继站",
+    "Orcus Relay (Pluto)": "冥王星 · 奥克斯中继站",
+    "Vesper Relay (Venus)": "金星 · 维斯珀中继站"
+  };
+  var localizeRelay2 = (loc) => RELAY_ZH2[loc] || loc || "虚空中继站";
+  var VERDICT_CLASS = { coin: "tag-pill--olive", plat: "tag-pill--terracotta", even: "tag-pill--amber", unknown: "" };
+  var PAGE_SIZE2 = 60;
+  function createMarketView({ rootEl, market, assets, utils, onRefresh }) {
+    const { escapeHtml, formatNumber, debounce, safeUrl } = utils;
+    const st = { subtab: "junk", tier: "all", search: "", sort: "dpp", order: "desc", limit: PAGE_SIZE2, baroRate: "", baroFilter: "tradable", baroSearch: "" };
+    let bound = false;
+    const setSubtab = (tab) => {
+      if (tab === "junk" || tab === "baro")
+        st.subtab = tab;
+    };
+    function attachFallbacks(container) {
+      container?.querySelectorAll("img[data-mkt-fb]").forEach((img) => assets.attachFallback(img, img.dataset.mktFb));
+    }
+    function renderJunkTable() {
+      const slot = rootEl.querySelector("#junk-table-slot");
+      const tiersSlot = rootEl.querySelector("#junk-tiers-slot");
+      const snap = market.getJunkSnapshot();
+      if (!slot || !snap)
+        return;
+      if (tiersSlot) {
+        tiersSlot.innerHTML = (snap.tiers || []).map((t) => `
+        <button type="button" class="tier-card${st.tier === t.key ? " is-active" : ""}" data-tier="${escapeHtml(t.key)}">
+          <div class="tier-card__head"><strong>${escapeHtml(t.name)}</strong><span class="tag-pill tag-pill--amber">${formatNumber(t.ducats)} 币</span></div>
+          <div class="tier-card__price">${formatNumber(t.refPrice, 2)} p</div>
+          <div class="tier-card__meta">低位 ${formatNumber(t.lowPrice, 2)}p · ${formatNumber(t.total)} 件 · 量 ${formatNumber(t.volume)}</div>
+        </button>`).join("");
+      }
+      const filtered = market.filterJunk(snap, { tier: st.tier, search: st.search, sort: st.sort, order: st.order });
+      const visible = filtered.items.slice(0, st.limit);
+      const rowsHtml = visible.map((it) => `
+      <tr>
+        <td><div class="cell-item">
+          <img src="${escapeHtml(assets.resolveMarketIcon(it))}" alt="${escapeHtml(it.zh || it.en)}" loading="lazy" data-mkt-fb="${escapeHtml(it.zh || it.en || "Prime")}">
+          <span><strong>${escapeHtml(it.zh || it.en)}</strong><div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(it.en || "")}</div></span>
+        </div></td>
+        <td><span class="tag-pill">${formatNumber(it.ducats)} 币</span></td>
+        <td class="cell-mono">${formatNumber(it.median, 1)} p</td>
+        <td class="cell-mono">${formatNumber(it.wa, 2)} p</td>
+        <td class="cell-mono" style="color:var(--terracotta);">${formatNumber(it.dpp, 2)}</td>
+        <td class="cell-mono">${formatNumber(it.volume)}</td>
+      </tr>`).join("");
+      const rem = filtered.items.length - visible.length;
+      slot.innerHTML = `
+      <div class="table-wrap"><table class="editorial-table">
+        <thead><tr><th>部件名称</th><th>杜卡德</th><th>中位价</th><th>加权均价</th><th>币/白金比</th><th>成交量</th></tr></thead>
+        <tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:24px;">无匹配 Prime 部件</td></tr>'}</tbody>
+      </table></div>
+      ${rem > 0 ? `<div class="pager-bar"><button type="button" class="btn btn-amber" data-junk-more>加载更多（剩余 ${formatNumber(rem)} 条）</button><button type="button" class="btn" data-junk-all>显示全部 ${formatNumber(filtered.items.length)} 条</button></div>` : ""}`;
+      attachFallbacks(slot);
+    }
+    function renderBaroTable() {
+      const slot = rootEl.querySelector("#baro-table-slot");
+      const pillsSlot = rootEl.querySelector("#baro-pills-slot");
+      const baro = market.getBaroSnapshot();
+      if (!slot || !baro)
+        return;
+      const numRate = Number(st.baroRate);
+      const cmp = market.compareBaro(baro, { rate: Number.isFinite(numRate) && numRate > 0 ? numRate : null, auto: true });
+      const needle = st.baroSearch.trim().toLowerCase();
+      const rows = cmp.rows.filter((r) => (st.baroFilter === "all" || (st.baroFilter === "tradable" ? r.tradable : r.conclusion === st.baroFilter)) && (!needle || [r.zh, r.en, r.item].some((f) => String(f || "").toLowerCase().includes(needle))));
+      if (pillsSlot) {
+        pillsSlot.innerHTML = VERDICTS.map(([id, lbl]) => {
+          const n = id === "all" ? cmp.rows.length : id === "tradable" ? cmp.summary.tradable : cmp.summary[id] || 0;
+          return `<button type="button" class="filter-pill${st.baroFilter === id ? " is-active" : ""}" data-baro-filter="${id}">${escapeHtml(lbl)} (${n})</button>`;
+        }).join("");
+      }
+      const rowsHtml = rows.map((r) => {
+        const wfmHref = safeUrl(r.wfmUrl);
+        return `
+      <tr>
+        <td><div class="cell-item">
+          <img src="${escapeHtml(assets.resolveMarketIcon(r))}" alt="${escapeHtml(r.zh || r.en)}" loading="lazy" data-mkt-fb="${escapeHtml(r.zh || r.en || "Baro")}">
+          <span><strong>${escapeHtml(r.zh || r.en || r.item)}</strong>${r.tradable ? ' <span class="tag-pill tag-pill--olive">可交易</span>' : ""}<div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(r.en || "")}${r.marketNote ? ` · ${escapeHtml(r.marketNote)}` : ""}</div></span>
+        </div></td>
+        <td class="cell-mono">${formatNumber(r.ducats)} 币<div style="font-size:11px;color:var(--ink-muted);">${formatNumber(r.credits)} 星币</div></td>
+        <td class="cell-mono">${r.coinCost != null ? `${formatNumber(r.coinCost, 1)} p` : "—"}</td>
+        <td class="cell-mono">${r.platCost != null ? `${formatNumber(r.platCost, 1)} p` : "—"}</td>
+        <td class="cell-mono">${r.criticalRate != null ? formatNumber(r.criticalRate, 2) : "—"}</td>
+        <td><span class="tag-pill ${VERDICT_CLASS[r.conclusion] || ""}">${escapeHtml(r.conclusionLabel)}</span>${wfmHref ? ` <a class="btn btn-sm" style="margin-left:6px" href="${escapeHtml(wfmHref)}" target="_blank" rel="noopener noreferrer">WFM ↗</a>` : ""}</td>
+      </tr>`;
+      }).join("");
+      slot.innerHTML = `
+      <div class="table-wrap"><table class="editorial-table">
+        <thead><tr><th>奸商商品</th><th>杜卡德 / 星币</th><th>币买折算</th><th>WFM 最低卖价</th><th>临界汇率</th><th>比价结论</th></tr></thead>
+        <tbody>${rowsHtml || `<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:24px;">${(baro.inventory || []).length ? "无匹配奸商商品" : `虚空商人当前离港返航中，下期将抵达「${escapeHtml(localizeRelay2(baro.location))}」，届时将自动同步全部可交易商品。`}</td></tr>`}</tbody>
+      </table></div>`;
+      attachFallbacks(slot);
+    }
+    function renderSubtabShell() {
+      const body = rootEl.querySelector("#market-body");
+      if (!body)
+        return;
+      if (st.subtab === "junk") {
+        if (!market.getJunkSnapshot()) {
+          body.innerHTML = '<div class="empty-note">暂未加载 Prime 垃圾行情快照。</div>';
+          return;
+        }
+        body.innerHTML = `
+        <div class="tier-grid" id="junk-tiers-slot"></div>
+        <div class="filter-strip">
+          <input type="search" class="search-input" id="junk-search" value="${escapeHtml(st.search)}" placeholder="搜索 Prime 部件中英文名（点击上方档位卡可筛选档位）…">
+          <select class="select-input" id="junk-sort" aria-label="排序方式">${JUNK_SORTS.map(([id, l]) => `<option value="${id}" ${st.sort === id ? "selected" : ""}>${escapeHtml(l)}</option>`).join("")}</select>
+          <button type="button" class="btn btn-sm" id="junk-order-btn" data-junk-order>${st.order === "desc" ? "降序 ↓" : "升序 ↑"}</button>
+          <button type="button" class="btn btn-sm btn-amber" data-tier="all">全部档位</button>
+        </div>
+        <div id="junk-table-slot"></div>`;
+        renderJunkTable();
+      } else {
+        const baro = market.getBaroSnapshot();
+        const suggested = market.suggestedRate();
+        if (!st.baroRate && suggested)
+          st.baroRate = String(suggested);
+        if (!baro) {
+          body.innerHTML = '<div class="empty-note">暂未加载巴罗奸商库存快照。</div>';
+          return;
+        }
+        body.innerHTML = `
+        <div class="rate-bar">
+          <img src="${escapeHtml(assets.resolveIcon("baro-prism"))}" alt="巴罗" width="26" height="26">
+          <strong>虚空商人巴罗 · ${escapeHtml(localizeRelay2(baro.location))}</strong>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">
+            <span>换算汇率（币 / 1白金）</span>
+            <input type="number" step="0.1" min="0.1" class="rate-input" id="baro-rate-input" value="${escapeHtml(st.baroRate)}">
+          </label>
+          <button type="button" class="btn btn-sm btn-amber" data-apply-gold-rate ${suggested ? "" : "disabled"}>一键套用金垃圾汇率${suggested ? ` (${formatNumber(suggested, 2)})` : ""}</button>
+        </div>
+        <div class="filter-strip">
+          <input type="search" class="search-input" id="baro-search" value="${escapeHtml(st.baroSearch)}" placeholder="搜索奸商库存物品名…">
+          <div class="pill-group" id="baro-pills-slot"></div>
+        </div>
+        <div id="baro-table-slot"></div>`;
+        renderBaroTable();
+      }
+    }
+    const onJunkSearch = debounce((v) => {
+      st.search = v;
+      st.limit = PAGE_SIZE2;
+      renderJunkTable();
+    }, 160);
+    const onBaroSearch = debounce((v) => {
+      st.baroSearch = v;
+      renderBaroTable();
+    }, 160);
+    function render() {
+      const junk = market.getJunkSnapshot();
+      const baro = market.getBaroSnapshot();
+      const suggested = market.suggestedRate(junk);
+      rootEl.innerHTML = `
+      <section data-view="market">
+        <div class="bazaar-banner">
+          <img class="bazaar-banner__img" src="${escapeHtml(assets.resolveGenerated("hero-solaris-bazaar"))}" alt="虚空市集横幅">
+          <div class="bazaar-banner__scrim"></div>
+          <div class="bazaar-banner__inner">
+            <div>
+              <span class="hero-kicker">VOID BAZAAR &amp; EXCHANGE</span>
+              <h2>虚空市集 · Prime 垃圾五档行情与巴罗比价</h2>
+              <p>收录 ${formatNumber(junk?.items?.length || 0)} 件 Prime 垃圾与 ${formatNumber(baro?.inventory?.length || 0)} 件奸商库存${suggested ? ` · 当前金垃圾参考汇率 ${formatNumber(suggested, 2)} 杜卡德/白金` : ""}</p>
+            </div>
+            <div class="pill-group">
+              <button type="button" class="btn ${st.subtab === "junk" ? "btn-primary" : ""}" data-mkt-tab="junk">Prime 垃圾行情</button>
+              <button type="button" class="btn ${st.subtab === "baro" ? "btn-primary" : ""}" data-mkt-tab="baro">巴罗奸商比价</button>
+              <button type="button" class="btn btn-amber" data-mkt-refresh>刷新数据</button>
+            </div>
+          </div>
+        </div>
+        <div id="market-body"></div>
+      </section>`;
+      renderSubtabShell();
+      if (bound)
+        return;
+      bound = true;
+      rootEl.addEventListener("input", (e) => {
+        if (!rootEl.querySelector('[data-view="market"]'))
+          return;
+        if (e.target.id === "junk-search")
+          onJunkSearch(e.target.value);
+        else if (e.target.id === "baro-search")
+          onBaroSearch(e.target.value);
+        else if (e.target.id === "baro-rate-input") {
+          st.baroRate = e.target.value;
+          renderBaroTable();
+        }
+      });
+      rootEl.addEventListener("change", (e) => {
+        if (e.target.id === "junk-sort") {
+          st.sort = e.target.value;
+          renderJunkTable();
+        }
+      });
+      rootEl.addEventListener("click", (e) => {
+        if (!rootEl.querySelector('[data-view="market"]'))
+          return;
+        const tab = e.target.closest("[data-mkt-tab]");
+        if (tab) {
+          st.subtab = tab.dataset.mktTab;
+          render();
+          return;
+        }
+        if (e.target.closest("[data-mkt-refresh]")) {
+          onRefresh?.();
+          return;
+        }
+        const tier = e.target.closest("[data-tier]");
+        if (tier) {
+          st.tier = tier.dataset.tier === "all" ? "all" : st.tier === tier.dataset.tier ? "all" : tier.dataset.tier;
+          st.limit = PAGE_SIZE2;
+          renderJunkTable();
+          return;
+        }
+        if (e.target.closest("[data-junk-order]")) {
+          st.order = st.order === "desc" ? "asc" : "desc";
+          const btn = rootEl.querySelector("#junk-order-btn");
+          if (btn)
+            btn.textContent = st.order === "desc" ? "降序 ↓" : "升序 ↑";
+          renderJunkTable();
+          return;
+        }
+        if (e.target.closest("[data-junk-more]")) {
+          st.limit += PAGE_SIZE2;
+          renderJunkTable();
+          return;
+        }
+        if (e.target.closest("[data-junk-all]")) {
+          st.limit = 1000;
+          renderJunkTable();
+          return;
+        }
+        if (e.target.closest("[data-apply-gold-rate]")) {
+          const r = market.suggestedRate();
+          if (r) {
+            st.baroRate = String(r);
+            const inp = rootEl.querySelector("#baro-rate-input");
+            if (inp)
+              inp.value = st.baroRate;
+            renderBaroTable();
+          }
+          return;
+        }
+        const bf = e.target.closest("[data-baro-filter]");
+        if (bf) {
+          st.baroFilter = bf.dataset.baroFilter;
+          renderBaroTable();
+        }
+      });
+    }
+    return { render, setSubtab };
+  }
+
+  // src/views/questWeeklyView.js
+  var QUEST_STATUSES = [["all", "全部"], ["ready", "可进行"], ["done", "已完成"], ["blocked", "未解锁"]];
+  var TIP_CATS = ["all", "MOD 基石", "阿耶精华", "遗物", "交易"];
+  function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, assets, utils, onOpenItem }) {
+    const { escapeHtml, safeUrl, formatNumber, debounce } = utils;
+    const qState = { arc: "all", status: "all", search: "" };
+    const wState = { tipCat: "all", curioModes: {} };
+    let bound = false;
+    const findItem = (enName) => {
+      const key = String(enName || "").toLowerCase();
+      return (mastery?.items || []).find((i) => String(i.en || "").toLowerCase() === key || String(i.name || "").toLowerCase() === key) || null;
+    };
+    function renderStarterGuidePanel() {
+      const g = news.getBeginnerGuide();
+      if (!g)
+        return "";
+      const earlyHtml = (g.mustUnlockEarly || []).map((e) => `
+      <div class="starter-item-row">
+        <div class="starter-item-head"><strong>${escapeHtml(e.title)}</strong><span class="tag-pill tag-pill--amber">${escapeHtml(e.when)}</span></div>
+        <div class="starter-item-desc">${escapeHtml(e.detail)}</div>
+      </div>`).join("");
+      const framesHtml = (g.starterFrames || []).map((f) => {
+        const it = findItem(f.en);
+        return `<button type="button" class="starter-item-row" ${it ? `data-open-item="${escapeHtml(it.id)}"` : ""}>
+        <div class="starter-item-head"><strong>${escapeHtml(f.name)} <small style="font-weight:400;color:var(--ink-muted)">MR ${f.mr}</small></strong><span class="tag-pill tag-pill--olive">${escapeHtml(f.role)}</span></div>
+        <div class="starter-item-desc"><strong>获取：</strong>${escapeHtml(f.source)}<br>${escapeHtml(f.reason)}</div>
+      </button>`;
+      }).join("");
+      const weaponsHtml = (g.starterWeapons || []).map((w) => {
+        const it = findItem(w.en);
+        return `<button type="button" class="starter-item-row" ${it ? `data-open-item="${escapeHtml(it.id)}"` : ""}>
+        <div class="starter-item-head"><strong>${escapeHtml(w.name)} <small style="font-weight:400;color:var(--ink-muted)">${escapeHtml(w.en)} · MR ${w.mr}</small></strong><span class="tag-pill tag-pill--terracotta">${escapeHtml(w.slot)}</span></div>
+        <div class="starter-item-desc"><strong>获取：</strong>${escapeHtml(w.source)}<br>${escapeHtml(w.reason)}</div>
+      </button>`;
+      }).join("");
+      return `
+      <section class="paper-card starter-guide-card">
+        <div class="section-rule" style="margin-bottom:8px;padding-bottom:8px">
+          <div>
+            <span class="section-kicker">NEW TENNO STAR CHART GUIDE · 灰机 WIKI 国际服中文</span>
+            <h3 style="margin:2px 0 0">萌新开图总纲：主线优先 + 必开前置 + 高生存战甲与主输出武器</h3>
+          </div>
+          <span class="tag-pill tag-pill--olive">点击装备可看获取与依赖</span>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--ink-soft)">${escapeHtml(g.principle)}</p>
+        <div class="starter-guide-grid">
+          <div class="starter-col"><h4>必须提前开的前置节点与系统</h4>${earlyHtml}</div>
+          <div class="starter-col"><h4>高生存开图战甲推荐</h4>${framesHtml}</div>
+          <div class="starter-col"><h4>主输出开图武器推荐</h4>${weaponsHtml}</div>
+        </div>
+      </section>`;
+    }
+    function renderQuestCard(q) {
+      const isDone = q.status === "done";
+      const badge = isDone ? '<span class="tag-pill tag-pill--olive">已完成</span>' : q.status === "ready" ? '<span class="tag-pill tag-pill--amber">可进行</span>' : '<span class="tag-pill">未解锁</span>';
+      const prereqs = (q.prereqs || []).map((pid) => {
+        const done = quests.isDone(pid);
+        return `<span class="tag-pill ${done ? "tag-pill--olive" : "tag-pill--terracotta"}">${done ? "✓" : "○"} ${escapeHtml(quests.byId.get(pid)?.name || pid)}</span>`;
+      }).join("");
+      const rewards = (q.rewards || []).slice(0, 3).map((r) => `<span class="tag-pill">${escapeHtml(r)}</span>`).join("");
+      const wikiHref = safeUrl(q.wikiZh || q.wiki);
+      const btnText = isDone ? "取消完成" : q.missingPrerequisites.length ? "连同前置完成" : "标记完成";
+      return `
+      <article class="paper-card quest-card is-${q.status}">
+        <div class="quest-card__top">
+          <div><h4>${escapeHtml(q.name)}</h4><div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(q.en || "")}${q.mr ? ` · 需 MR ${q.mr}` : ""}</div></div>
+          ${badge}
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--ink-soft);flex:1;">${escapeHtml(q.desc || "")}</p>
+        ${prereqs ? `<div class="quest-prereqs"><span style="font-size:11.5px;color:var(--ink-muted);">前置：</span>${prereqs}</div>` : ""}
+        ${rewards ? `<div class="quest-rewards">${rewards}</div>` : ""}
+        <div class="pick-card__foot">
+          ${wikiHref ? `<a href="${escapeHtml(wikiHref)}" target="_blank" rel="noopener noreferrer">攻略 Wiki ↗</a>` : "<span>资料库任务</span>"}
+          <button type="button" class="btn btn-sm ${isDone ? "" : "btn-amber"}" data-quest-toggle="${escapeHtml(q.id)}" data-quest-done="${isDone ? "1" : "0"}">${btnText}</button>
+        </div>
+      </article>`;
+    }
+    function renderQuestList() {
+      const listEl = rootEl.querySelector("#quest-list");
+      if (!listEl)
+        return;
+      const stats = quests.getStats();
+      const statsEl = rootEl.querySelector("#quest-stats-slot");
+      if (statsEl) {
+        statsEl.innerHTML = `<span class="tag-pill tag-pill--olive">已完成 ${stats.done}/${stats.total}</span>` + `<span class="tag-pill tag-pill--amber">可进行 ${stats.ready}</span><span class="tag-pill">未解锁 ${stats.blocked}</span>`;
+      }
+      const next = quests.nextMainQuest();
+      const nextEl = rootEl.querySelector("#quest-next-slot");
+      if (nextEl) {
+        const wikiHref = safeUrl(next?.wikiZh || next?.wiki);
+        nextEl.innerHTML = next ? `
+        <div class="next-quest-box">
+          <div>
+            <span class="tag-pill tag-pill--terracotta">下一推荐主线</span>
+            <h3 style="margin:6px 0 4px;font-family:var(--font-serif);font-size:19px;">${escapeHtml(next.name)} <small style="font-weight:400;color:var(--ink-muted);">${escapeHtml(next.en || "")}</small></h3>
+            <p style="margin:0;font-size:13px;color:var(--ink-soft);">${escapeHtml(next.desc || "")}</p>
+          </div>
+          <div class="pill-group">
+            <button type="button" class="btn btn-primary" data-quest-toggle="${escapeHtml(next.id)}" data-quest-done="0">完成此主线</button>
+            ${wikiHref ? `<a class="btn" href="${escapeHtml(wikiHref)}" target="_blank" rel="noopener noreferrer">中文 Wiki ↗</a>` : ""}
+          </div>
+        </div>` : '<div class="next-quest-box"><strong>恭喜天诺！当前全部主线系列任务已解锁完成。</strong></div>';
+      }
+      const rows = quests.list(qState);
+      listEl.innerHTML = rows.length ? `<div class="quest-grid">${rows.map(renderQuestCard).join("")}</div>` : '<div class="empty-note">当前筛选条件下没有匹配的任务。</div>';
+    }
+    const onQuestSearch = debounce((v) => {
+      qState.search = v;
+      renderQuestList();
+    }, 160);
+    function renderQuests() {
+      const arcs = [{ k: "all", n: "全部章节" }, ...quests.questArcs];
+      rootEl.innerHTML = `
+      <section data-view="quests">
+        <div class="section-rule">
+          <div><span class="section-kicker">QUEST CODEX &amp; STAR CHART ROADMAP</span><h2>任务线与开图进度 · ${quests.quests.length} 项系列任务</h2></div>
+          <div class="pill-group" id="quest-stats-slot"></div>
+        </div>
+        <div id="quest-next-slot"></div>
+        ${renderStarterGuidePanel()}
+        <div class="filter-strip">
+          <input type="search" class="search-input" id="quest-search" value="${escapeHtml(qState.search)}" placeholder="搜索任务名或剧情关键词…">
+          <div class="pill-group">${QUEST_STATUSES.map(([id, l]) => `<button type="button" class="filter-pill${qState.status === id ? " is-active" : ""}" data-quest-status="${id}">${escapeHtml(l)}</button>`).join("")}</div>
+        </div>
+        <div class="pill-group" style="margin-bottom:14px;">${arcs.map((a) => `<button type="button" class="filter-pill${qState.arc === a.k ? " is-active" : ""}" data-quest-arc="${escapeHtml(a.k)}">${escapeHtml(a.n)}</button>`).join("")}</div>
+        <div id="quest-list"></div>
+      </section>`;
+      renderQuestList();
+      bindEvents();
+    }
+    function renderWeekly() {
+      const snap = weekly.getSnapshot();
+      const pct = snap.total ? Math.round(snap.completed / snap.total * 100) : 0;
+      const tasksHtml = snap.tasks.map((t) => `
+      <label class="weekly-check${t.done ? " is-done" : ""}">
+        <input type="checkbox" data-wk-toggle="${escapeHtml(t.id)}" ${t.done ? "checked" : ""}>
+        <span><strong>${escapeHtml(t.title)}</strong><span>${escapeHtml(t.description)}</span></span>
+      </label>`).join("");
+      const buildsHtml = news.getPopularBuilds().map((b) => {
+        const imgFile = `${b.frame.replace(/\s+/g, "")}.png`;
+        return `
+        <article class="paper-card build-card">
+          <div class="pick-card__head">
+            <img class="pick-card__thumb" src="${escapeHtml(assets.resolveItemIcon({ img: imgFile }))}" alt="${escapeHtml(b.frame)}" data-wk-fb="${escapeHtml(b.frame)}" data-wk-img="${escapeHtml(imgFile)}">
+            <div><span class="tag-pill tag-pill--amber">${escapeHtml(b.role)}</span><h4 style="margin:3px 0 0;font-family:var(--font-serif);font-size:16px;">${escapeHtml(b.frame)}</h4></div>
+          </div>
+          <p style="margin:0;font-size:12.5px;color:var(--ink-soft);">${escapeHtml(b.playstyle)}</p>
+          <div class="quest-rewards">${(b.mods || []).map((m) => `<span class="tag-pill">${escapeHtml(m)}</span>`).join("")}</div>
+          <div class="quest-rewards">${(b.arcanes || []).map((a) => `<span class="tag-pill tag-pill--olive">${escapeHtml(a)}</span>`).join("")}</div>
+        </article>`;
+      }).join("");
+      const tipsHtml = news.getQuickTips(wState.tipCat).map((t) => `<article class="paper-card tip-card"><span class="tag-pill tag-pill--terracotta">${escapeHtml(t.category)}</span><h4>${escapeHtml(t.title)}</h4><p>${escapeHtml(t.detail)}</p></article>`).join("");
+      const wallHtml = assets.get3dCatalog().map((m) => {
+        const isBp = (wState.curioModes[m.id] || "preview") === "blueprint";
+        return `
+        <article class="paper-card curio-wall-card">
+          <div class="curio-stage" style="margin-bottom:0;"><img src="${escapeHtml(isBp ? m.blueprintUrl : m.previewUrl)}" alt="${escapeHtml(m.nameZh)}" loading="lazy"></div>
+          <div class="curio-mode-bar" style="margin-bottom:0;">
+            <div><strong>${escapeHtml(m.nameZh)}</strong><div style="font-size:11px;color:var(--ink-muted);">${escapeHtml(m.nameEn)}</div></div>
+            <button type="button" class="btn btn-sm btn-amber" data-wall-toggle="${escapeHtml(m.id)}">${isBp ? "实景渲染" : "工程蓝图"}</button>
+          </div>
+          <p class="curio-desc">${escapeHtml(m.desc)}</p>
+          <div class="quest-rewards"><span class="tag-pill">${formatNumber(m.stats?.triangles || 0)} 面</span><span class="tag-pill">${formatNumber(m.stats?.parts || 0)} 构件</span><span class="tag-pill tag-pill--olive">${m.stats?.watertight ? "水密网格" : "展品"}</span></div>
+        </article>`;
+      }).join("");
+      rootEl.innerHTML = `
+      <section data-view="weekly">
+        <div class="section-rule">
+          <div><span class="section-kicker">WEEKLY RITUALS, BUILDS &amp; OROKIN ARCHIVE</span><h2>周常打卡、热门配卡与 3D 器物典藏墙</h2></div>
+          <span class="tag-pill tag-pill--amber">周期 ${escapeHtml(snap.weekKey)} · 每周一 UTC 0:00 重置</span>
+        </div>
+        <div class="weekly-layout">
+          <section class="paper-card side-panel">
+            <div class="side-panel__head"><h3>本周必做清单（${snap.completed}/${snap.total} · ${pct}%）</h3><button type="button" class="btn btn-sm" data-wk-archive>归档本周</button></div>
+            <div class="cycle-progress" style="margin-bottom:12px;"><span style="width:${pct}%"></span></div>
+            <div class="weekly-mini-list">${tasksHtml}</div>
+          </section>
+          <section>
+            <div class="section-rule" style="margin-bottom:12px;"><h3>热门战甲流派配卡</h3><span style="font-size:12px;color:var(--ink-muted);">覆盖生存、辅助、清图与单体爆发</span></div>
+            <div class="builds-grid">${buildsHtml}</div>
+          </section>
+        </div>
+        <div class="section-rule">
+          <h3>紫卡、遗物与交易速查贴士</h3>
+          <div class="pill-group">${TIP_CATS.map((c) => `<button type="button" class="filter-pill${wState.tipCat === c ? " is-active" : ""}" data-tip-cat="${escapeHtml(c)}">${c === "all" ? "全部贴士" : escapeHtml(c)}</button>`).join("")}</div>
+        </div>
+        <div class="tips-grid">${tipsHtml}</div>
+        <div class="section-rule"><h3>奥罗金 3D 典藏器物展示墙</h3><span style="font-size:12px;color:var(--ink-muted);">支持每件器物在暖阳 3D 渲染与工程蓝图之间自由切换</span></div>
+        <div class="curio-wall">${wallHtml}</div>
+      </section>`;
+      rootEl.querySelectorAll("img[data-wk-img]").forEach((img) => assets.attachFallback(img, { name: img.dataset.wkFb, img: img.dataset.wkImg }));
+      bindEvents();
+    }
+    function bindEvents() {
+      if (bound)
+        return;
+      bound = true;
+      rootEl.addEventListener("input", (e) => {
+        if (e.target.id === "quest-search")
+          onQuestSearch(e.target.value);
+      });
+      rootEl.addEventListener("change", (e) => {
+        const cb = e.target.closest("input[data-wk-toggle]");
+        if (cb) {
+          weekly.toggle(cb.dataset.wkToggle);
+          renderWeekly();
+        }
+      });
+      rootEl.addEventListener("click", (e) => {
+        const openBtn = e.target.closest("[data-open-item]");
+        if (openBtn?.dataset.openItem) {
+          onOpenItem?.(openBtn.dataset.openItem);
+          return;
+        }
+        const arc = e.target.closest("[data-quest-arc]");
+        if (arc) {
+          qState.arc = arc.dataset.questArc;
+          renderQuests();
+          return;
+        }
+        const st = e.target.closest("[data-quest-status]");
+        if (st) {
+          qState.status = st.dataset.questStatus;
+          renderQuests();
+          return;
+        }
+        const qBtn = e.target.closest("[data-quest-toggle]");
+        if (qBtn) {
+          if (qBtn.dataset.questDone === "1")
+            quests.uncomplete(qBtn.dataset.questToggle);
+          else
+            quests.complete(qBtn.dataset.questToggle, { withPrerequisites: true });
+          renderQuestList();
+          return;
+        }
+        if (e.target.closest("[data-wk-archive]")) {
+          weekly.archiveCurrent();
+          renderWeekly();
+          return;
+        }
+        const tip = e.target.closest("[data-tip-cat]");
+        if (tip) {
+          wState.tipCat = tip.dataset.tipCat;
+          renderWeekly();
+          return;
+        }
+        const wall = e.target.closest("[data-wall-toggle]");
+        if (wall) {
+          const id = wall.dataset.wallToggle;
+          wState.curioModes[id] = wState.curioModes[id] === "blueprint" ? "preview" : "blueprint";
+          renderWeekly();
+        }
+      });
+    }
+    return { renderQuests, renderWeekly };
+  }
+
+  // src/views/detailDrawerView.js
+  var STATE_OPTIONS = [
+    { val: 0, label: "未做" },
+    { val: 1, label: "已造" },
+    { val: 2, label: "已精通" }
+  ];
+  var STATE_CLASS = ["tag-pill", "tag-pill tag-pill--amber", "tag-pill tag-pill--olive"];
+  function createDetailDrawerView({ rootEl, mastery, assets, utils, onMasteryChange }) {
+    const { escapeHtml, safeUrl, formatNumber } = utils;
+    let currentId = null;
+    function close() {
+      currentId = null;
+      rootEl.classList.remove("is-open");
+      rootEl.setAttribute("aria-hidden", "true");
+    }
+    function render() {
+      const item = currentId ? mastery.byId.get(currentId) : null;
+      if (!item)
+        return;
+      const state = mastery.getState(item.id);
+      const depTree = mastery.getDependencyTree(item.id);
+      const deps = depTree?.children || [];
+      const usedFor = mastery.getUsedFor(item.id);
+      const wikiEn = safeUrl(item.wiki);
+      const wikiZh = safeUrl(item.wikiZh);
+      const stateBtns = STATE_OPTIONS.map((opt) => `
+      <button type="button" class="btn btn-sm ${state === opt.val ? "btn-primary" : ""}" data-drawer-state="${opt.val}">
+        ${escapeHtml(opt.label)}
+      </button>
+    `).join("");
+      const depsHtml = deps.length ? `<div class="dep-list">${deps.map((d) => `
+          <button type="button" class="dep-row" data-drawer-jump="${escapeHtml(d.item?.id || "")}">
+            <span><strong>${escapeHtml(d.item?.name || "未知装备")}</strong> × ${formatNumber(d.count || 1)}</span>
+            <span class="${STATE_CLASS[d.state] || "tag-pill"}">${STATE_OPTIONS[d.state]?.label || "未做"}</span>
+          </button>
+        `).join("")}</div>` : '<p style="margin:0;font-size:12.5px;color:var(--ink-muted);">无前置武器依赖，可直接制作。</p>';
+      const usedHtml = usedFor.length ? `<div class="dep-list">${usedFor.map((u) => `
+          <button type="button" class="dep-row" data-drawer-jump="${escapeHtml(u.item.id)}">
+            <span><strong>${escapeHtml(u.item.name)}</strong>（需 × ${formatNumber(u.count)}）</span>
+            <span class="${STATE_CLASS[u.state] || "tag-pill"}">${STATE_OPTIONS[u.state]?.label || "未做"}</span>
+          </button>
+        `).join("")}</div>` : '<p style="margin:0;font-size:12.5px;color:var(--ink-muted);">未作为其他装备的制作材料。</p>';
+      const costChips = [
+        item.market ? `商城 ${formatNumber(item.market)} 白金` : "",
+        item.bp ? `蓝图 ${formatNumber(item.bp)} 星币` : "",
+        item.build ? `铸造 ${formatNumber(item.build)} 星币` : "",
+        item.tradable ? "可交易" : ""
+      ].filter(Boolean).map((c) => `<span class="tag-pill">${escapeHtml(c)}</span>`).join("");
+      const sources = (item.src || []).map((s) => `<span class="tag-pill tag-pill--amber">${escapeHtml(s)}</span>`).join("");
+      rootEl.innerHTML = `
+      <div class="drawer-backdrop" data-drawer-close></div>
+      <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="装备详情档案">
+        <div class="drawer-head">
+          <img class="drawer-art" id="drawer-art-img" src="${escapeHtml(assets.resolveItemIcon(item))}" alt="${escapeHtml(item.name)}">
+          <div style="flex:1;min-width:0;">
+            <span class="section-kicker">${escapeHtml(item.type || item.group)}</span>
+            <h3 style="margin:0;font-family:var(--font-serif);font-size:20px;line-height:1.25;">${escapeHtml(item.name)}</h3>
+            <div style="font-size:12px;color:var(--ink-muted);margin:2px 0 8px;">${escapeHtml(item.en || "")}</div>
+            <div class="pill-group">
+              <span class="tag-pill">MR ${formatNumber(item.mr || 0)}</span>
+              <span class="tag-pill tag-pill--amber">${formatNumber(item.points || 0)} 经验</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm" data-drawer-close aria-label="关闭详情抽屉">✕</button>
+        </div>
+
+        <div class="drawer-body">
+          <div class="drawer-section">
+            <h4>精通状态管理</h4>
+            <div class="pill-group">${stateBtns}</div>
+          </div>
+
+          ${item.desc ? `
+            <div class="drawer-section">
+              <h4>军械库档案</h4>
+              <p style="margin:0;font-size:13px;color:var(--ink-soft);">${escapeHtml(item.desc)}</p>
+            </div>
+          ` : ""}
+
+          <div class="drawer-section">
+            <h4>获取方式与铸造费用</h4>
+            ${sources ? `<div class="quest-rewards" style="margin-bottom:8px;">${sources}</div>` : ""}
+            <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-soft);">${escapeHtml(item.acq || "请参考游戏内资料库或下方 Wiki 链接查看掉落表。")}</p>
+            ${costChips ? `<div class="quest-rewards">${costChips}</div>` : ""}
+          </div>
+
+          <div class="drawer-section">
+            <h4>制作依赖（需先铸造）</h4>
+            ${depsHtml}
+          </div>
+
+          <div class="drawer-section">
+            <h4>用于制作（切勿误卖）</h4>
+            ${usedHtml}
+          </div>
+
+          <div class="drawer-section">
+            <h4>外部百科链接</h4>
+            <div class="pill-group">
+              ${wikiZh ? `<a class="btn btn-sm btn-amber" href="${escapeHtml(wikiZh)}" target="_blank" rel="noopener noreferrer">灰机中文 Wiki ↗</a>` : ""}
+              ${wikiEn ? `<a class="btn btn-sm" href="${escapeHtml(wikiEn)}" target="_blank" rel="noopener noreferrer">Official English Wiki ↗</a>` : ""}
+              ${!wikiZh && !wikiEn ? '<span style="font-size:12px;color:var(--ink-muted);">暂无外链</span>' : ""}
+            </div>
+          </div>
+        </div>
+      </aside>
+    `;
+      const img = rootEl.querySelector("#drawer-art-img");
+      if (img)
+        assets.attachFallback(img, item);
+    }
+    function open(itemId) {
+      if (!mastery.byId.has(itemId))
+        return;
+      currentId = itemId;
+      render();
+      rootEl.classList.add("is-open");
+      rootEl.setAttribute("aria-hidden", "false");
+    }
+    rootEl.addEventListener("click", (event) => {
+      if (event.target.closest("[data-drawer-close]")) {
+        close();
+        return;
+      }
+      const stateBtn = event.target.closest("[data-drawer-state]");
+      if (stateBtn && currentId) {
+        mastery.setState(currentId, Number(stateBtn.dataset.drawerState));
+        onMasteryChange?.();
+        render();
+        return;
+      }
+      const jumpBtn = event.target.closest("[data-drawer-jump]");
+      if (jumpBtn?.dataset.drawerJump) {
+        open(jumpBtn.dataset.drawerJump);
+      }
+    });
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && currentId)
+        close();
+    });
+    return { open, close };
+  }
+
+  // src/main.js
+  var VALID_CHANNELS = new Set(["frontpage", "bounties", "arsenal", "market", "quests", "weekly"]);
+  function readHashChannel() {
+    const raw = String(window.location.hash || "").replace(/^#/, "").split("?")[0];
+    return VALID_CHANNELS.has(raw) ? raw : "frontpage";
+  }
+  async function bootstrap() {
+    const tickerEl = document.getElementById("breaking-ticker");
+    const mastheadEl = document.getElementById("masthead");
+    const viewRoot = document.getElementById("view-root");
+    const drawerEl = document.getElementById("detail-drawer");
+    let container;
+    try {
+      container = await createAppContainer({ basePath: "./" });
+    } catch (error) {
+      const msg = error?.message || "初始化失败";
+      const box = document.createElement("div");
+      box.className = "empty-note";
+      box.textContent = `无法加载暖阳中继站核心数据：${String(msg)}`;
+      viewRoot.replaceChildren(box);
+      return;
+    }
+    let activeChannel = readHashChannel();
+    let lastSnapshot = container.initialSnapshot;
+    const drawerView = createDetailDrawerView({
+      rootEl: drawerEl,
+      mastery: container.mastery,
+      assets: container.assets,
+      utils: container.utils,
+      onMasteryChange: () => {
+        headerView.updateMrCapsule();
+        if (activeChannel === "arsenal")
+          arsenalView.render();
+      }
+    });
+    const headerView = createHeaderTickerView({
+      tickerEl,
+      mastheadEl,
+      worldState: container.worldState,
+      mastery: container.mastery,
+      market: container.market,
+      assets: container.assets,
+      utils: container.utils,
+      onNavigate: (channel, opts) => navigate(channel, opts),
+      onRefresh: () => handleRefresh()
+    });
+    const frontpageView = createFrontpageView({
+      rootEl: viewRoot,
+      worldState: container.worldState,
+      mastery: container.mastery,
+      market: container.market,
+      quests: container.quests,
+      weekly: container.weekly,
+      news: container.news,
+      assets: container.assets,
+      utils: container.utils,
+      onNavigate: (channel, opts) => navigate(channel, opts),
+      onOpenItem: (itemId) => drawerView.open(itemId)
+    });
+    const arsenalView = createArsenalView({
+      rootEl: viewRoot,
+      mastery: container.mastery,
+      assets: container.assets,
+      utils: container.utils,
+      onMasteryChange: () => headerView.updateMrCapsule(),
+      onOpenItem: (itemId) => drawerView.open(itemId)
+    });
+    const marketView = createMarketView({
+      rootEl: viewRoot,
+      market: container.market,
+      assets: container.assets,
+      utils: container.utils,
+      onRefresh: () => handleRefresh()
+    });
+    const questWeeklyView = createQuestWeeklyView({
+      rootEl: viewRoot,
+      mastery: container.mastery,
+      quests: container.quests,
+      weekly: container.weekly,
+      news: container.news,
+      assets: container.assets,
+      utils: container.utils,
+      onOpenItem: (itemId) => drawerView.open(itemId)
+    });
+    const bountyBoard = createBountyBoardComponent({
+      bounties: container.bounties,
+      assets: container.assets,
+      utils: container.utils
+    });
+    function renderActiveChannel() {
+      headerView.setActiveChannel(activeChannel);
+      if (activeChannel === "frontpage") {
+        frontpageView.render(lastSnapshot?.worldState);
+      } else if (activeChannel === "bounties") {
+        bountyBoard.render(viewRoot, { onRefresh: () => handleRefresh() });
+      } else if (activeChannel === "arsenal") {
+        arsenalView.render();
+      } else if (activeChannel === "market") {
+        marketView.render();
+      } else if (activeChannel === "quests") {
+        questWeeklyView.renderQuests();
+      } else if (activeChannel === "weekly") {
+        questWeeklyView.renderWeekly();
+      }
+    }
+    function navigate(channel, opts = {}) {
+      if (!VALID_CHANNELS.has(channel))
+        return;
+      drawerView.close();
+      activeChannel = channel;
+      if (channel === "market" && opts.subtab)
+        marketView.setSubtab(opts.subtab);
+      if (window.location.hash !== `#${channel}`) {
+        history.replaceState(null, "", `#${channel}`);
+      }
+      renderActiveChannel();
+      if (opts.scrollTop !== false)
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    async function handleRefresh() {
+      headerView.setRefreshing(true);
+      try {
+        lastSnapshot = await container.refreshAll({ force: true });
+        headerView.render(lastSnapshot);
+        renderActiveChannel();
+      } finally {
+        headerView.setRefreshing(false);
+      }
+    }
+    window.addEventListener("solrelay:data-updated", (e) => {
+      if (e?.detail) {
+        lastSnapshot = e.detail;
+        headerView.render(lastSnapshot);
+        renderActiveChannel();
+      }
+    });
+    window.addEventListener("hashchange", () => {
+      const next = readHashChannel();
+      if (next !== activeChannel) {
+        drawerView.close();
+        activeChannel = next;
+        renderActiveChannel();
+      }
+    });
+    headerView.render(lastSnapshot);
+    renderActiveChannel();
+    setInterval(() => {
+      const cycles = container.worldState.computeCycles();
+      const baro = container.market.getBaroSnapshot();
+      headerView.tick(cycles, baro);
+      if (activeChannel === "frontpage")
+        frontpageView.tick(cycles);
+      if (activeChannel === "bounties")
+        bountyBoard.tick(viewRoot);
+    }, 1000);
+  }
+  bootstrap();
+})();

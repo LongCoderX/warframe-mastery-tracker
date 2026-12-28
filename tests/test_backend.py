@@ -197,12 +197,11 @@ class HttpHandlerSecurityTests(unittest.TestCase):
             "/index.html",
             "/data.js",
             "/market/junk.json",
-            "/assets/generated/sun.png",
-            "/assets/showcase-meta.json",
-            "/prototypes/",
-            "/prototypes/index.html",
-            "/prototypes/01-editorial-portal/index.html",
+            "/assets/generated/hero-cetus-dawn.webp",
+            "/src/styles.css",
+            "/dist/app.bundle.js",
             "/api/market/health",
+            "/api/bounties",
         ]
         for path in blocked:
             self.assertTrue(is_forbidden_path(path), path)
@@ -243,7 +242,7 @@ class BountiesServiceTests(unittest.TestCase):
     def test_translate_and_normalize_plains(self) -> None:
         from backend.bounties_service import BountiesService, translate_reward
 
-        self.assertEqual(translate_reward("Aya", {}), "阿耶檀识")
+        self.assertEqual(translate_reward("Aya", {}), "阿耶精华")
         self.assertEqual(translate_reward("Axi A25 Relic", {}), "后纪 A25 遗物")
         self.assertEqual(translate_reward("Gara Chassis Blueprint", {}), "Gara 机体蓝图")
         self.assertEqual(translate_reward("2X Familial Debt-Bond", {}), "2× 家族债券")
@@ -270,7 +269,7 @@ class BountiesServiceTests(unittest.TestCase):
         self.assertEqual(len(res["plains"]), 3)
         job = res["plains"][0]["jobs"][0]
         self.assertEqual(job["titleZh"], "破坏赏金")
-        self.assertEqual([r["zh"] for r in job["rewards"]], ["阿耶檀识", "50 内融核心"])
+        self.assertEqual([r["zh"] for r in job["rewards"]], ["阿耶精华", "50 内融核心"])
 
 
 if __name__ == "__main__":

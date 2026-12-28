@@ -48,8 +48,7 @@ def main() -> None:
     if not args.no_warm:
         container.start_background_warmup()
     httpd = ThreadingHTTPServer((args.host, args.port), container.handler_class())
-    print(f"暖阳中继站 · SolRelay: http://{args.host}:{args.port}/prototypes/")
-    print(f"原版精通追踪入口:     http://{args.host}:{args.port}/")
+    print(f"暖阳中继站 · SolRelay: http://{args.host}:{args.port}/")
     print("行情缓存 TTL: 5 分钟（WFM 物品目录 24 小时），Ctrl+C 停止")
     try:
         httpd.serve_forever()
