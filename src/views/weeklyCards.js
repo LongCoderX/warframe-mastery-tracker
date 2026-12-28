@@ -48,6 +48,8 @@ export function renderMiniWeeklyPanel(snap, { activeCat = 'all', escapeHtml }) {
       </label>`;
   }).join('');
 
+  const visibleCount = visibleTasks.length;
+
   return `
     <div class="side-panel__head">
       <div class="wk-mini-title">
@@ -57,7 +59,13 @@ export function renderMiniWeeklyPanel(snap, { activeCat = 'all', escapeHtml }) {
       <button type="button" class="btn btn-sm" data-goto="weekly">完整详情 →</button>
     </div>
     <div class="wk-filter-row wk-filter-row--mini">${tabsHtml}</div>
-    <div class="weekly-mini-list">${rowsHtml || '<div class="empty-note">当前分类暂无条目。</div>'}</div>`;
+    <div class="weekly-mini-scroll-wrap">
+      <div class="weekly-mini-list">${rowsHtml || '<div class="empty-note">当前分类暂无条目。</div>'}</div>
+    </div>
+    <div class="weekly-mini-foot">
+      <span>滚轮上下翻阅 · 当前显示 ${visibleCount}/${snap.total} 项</span>
+      <button type="button" class="weekly-mini-top-btn" data-weekly-scroll-top>回到顶部 ↑</button>
+    </div>`;
 }
 
 export function renderFullWeeklyCard(task, { escapeHtml, isDetailOpen = false }) {

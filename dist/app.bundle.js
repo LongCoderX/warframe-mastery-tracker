@@ -2994,6 +2994,7 @@
         </div>
       </label>`;
     }).join("");
+    const visibleCount = visibleTasks.length;
     return `
     <div class="side-panel__head">
       <div class="wk-mini-title">
@@ -3003,7 +3004,13 @@
       <button type="button" class="btn btn-sm" data-goto="weekly">完整详情 →</button>
     </div>
     <div class="wk-filter-row wk-filter-row--mini">${tabsHtml}</div>
-    <div class="weekly-mini-list">${rowsHtml || '<div class="empty-note">当前分类暂无条目。</div>'}</div>`;
+    <div class="weekly-mini-scroll-wrap">
+      <div class="weekly-mini-list">${rowsHtml || '<div class="empty-note">当前分类暂无条目。</div>'}</div>
+    </div>
+    <div class="weekly-mini-foot">
+      <span>滚轮上下翻阅 · 当前显示 ${visibleCount}/${snap.total} 项</span>
+      <button type="button" class="weekly-mini-top-btn" data-weekly-scroll-top>回到顶部 ↑</button>
+    </div>`;
   }
   function renderFullWeeklyCard(task, { escapeHtml, isDetailOpen = false }) {
     const rewards = Array.isArray(task.rewards) ? task.rewards : [];
@@ -3318,8 +3325,20 @@
         if (wkCatBtn) {
           weeklyCat = wkCatBtn.dataset.frontWkCat || "all";
           const box = rootEl.querySelector("#frontpage-weekly-box");
-          if (box)
+          if (box) {
             box.innerHTML = renderWeeklyMini();
+            const list = box.querySelector(".weekly-mini-list");
+            if (list)
+              list.scrollTop = 0;
+          }
+          return;
+        }
+        if (e.target.closest("[data-weekly-scroll-top]")) {
+          const list = rootEl.querySelector("#frontpage-weekly-box .weekly-mini-list");
+          if (list) {
+            const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+            list.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+          }
         }
       });
       rootEl.addEventListener("keydown", (e) => {
@@ -3337,10 +3356,15 @@
         const cb = e.target.closest("input[data-weekly-id]");
         if (!cb)
           return;
-        weekly.toggle(cb.dataset.weeklyId);
         const b = rootEl.querySelector("#frontpage-weekly-box");
-        if (b)
+        const prevTop = b?.querySelector(".weekly-mini-list")?.scrollTop || 0;
+        weekly.toggle(cb.dataset.weeklyId);
+        if (b) {
           b.innerHTML = renderWeeklyMini();
+          const list = b.querySelector(".weekly-mini-list");
+          if (list)
+            list.scrollTop = prevTop;
+        }
       });
     }
     function tick(cycles) {

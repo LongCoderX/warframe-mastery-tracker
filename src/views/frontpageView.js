@@ -277,7 +277,19 @@ export function createFrontpageView({
       if (wkCatBtn) {
         weeklyCat = wkCatBtn.dataset.frontWkCat || 'all';
         const box = rootEl.querySelector('#frontpage-weekly-box');
-        if (box) box.innerHTML = renderWeeklyMini();
+        if (box) {
+          box.innerHTML = renderWeeklyMini();
+          const list = box.querySelector('.weekly-mini-list');
+          if (list) list.scrollTop = 0;
+        }
+        return;
+      }
+      if (e.target.closest('[data-weekly-scroll-top]')) {
+        const list = rootEl.querySelector('#frontpage-weekly-box .weekly-mini-list');
+        if (list) {
+          const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+          list.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+        }
       }
     });
     rootEl.addEventListener('keydown', (e) => {
@@ -291,9 +303,14 @@ export function createFrontpageView({
       if (!rootEl.querySelector('.frontpage-grid')) return;
       const cb = e.target.closest('input[data-weekly-id]');
       if (!cb) return;
-      weekly.toggle(cb.dataset.weeklyId);
       const b = rootEl.querySelector('#frontpage-weekly-box');
-      if (b) b.innerHTML = renderWeeklyMini();
+      const prevTop = b?.querySelector('.weekly-mini-list')?.scrollTop || 0;
+      weekly.toggle(cb.dataset.weeklyId);
+      if (b) {
+        b.innerHTML = renderWeeklyMini();
+        const list = b.querySelector('.weekly-mini-list');
+        if (list) list.scrollTop = prevTop;
+      }
     });
   }
 

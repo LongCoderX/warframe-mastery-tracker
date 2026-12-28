@@ -784,7 +784,69 @@ button { cursor: pointer; }
 .cycle-progress > span { display: block; height: 100%; background: var(--amber); transition: width 0.5s; }
 
 /* Quick Weekly Checklist */
+.weekly-mini-scroll-wrap {
+  position: relative;
+}
+#frontpage-weekly-box .weekly-mini-scroll-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 8px;
+  bottom: 0;
+  height: 20px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(255, 253, 249, 0), rgba(255, 253, 249, 0.92));
+}
 .weekly-mini-list { display: flex; flex-direction: column; gap: 8px; }
+#frontpage-weekly-box .weekly-mini-list {
+  height: clamp(440px, 60vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px 14px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+#frontpage-weekly-box .weekly-mini-list::-webkit-scrollbar {
+  width: 6px;
+}
+#frontpage-weekly-box .weekly-mini-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+#frontpage-weekly-box .weekly-mini-list::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+#frontpage-weekly-box .weekly-mini-list::-webkit-scrollbar-thumb:hover {
+  background: var(--amber);
+}
+.weekly-mini-foot {
+  border-top: 1px dashed var(--border-sand);
+  padding-top: 8px;
+  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.weekly-mini-top-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--border-sand);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  color: var(--amber-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.weekly-mini-top-btn:hover {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--terracotta);
+}
 .wk-mini-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .wk-mini-tab { padding: 3px 9px; font-size: 11.5px; }
 .weekly-check {
@@ -1584,6 +1646,7 @@ button { cursor: pointer; }
   .frontpage-grid, .weekly-layout, .wk-grid { grid-template-columns: 1fr; }
   .tier-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .spotlight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #frontpage-weekly-box .weekly-mini-list { height: 440px; }
 }
 @media (max-width: 720px) {
   .hero-highlights, .picks-grid, .builds-grid { grid-template-columns: 1fr; }
