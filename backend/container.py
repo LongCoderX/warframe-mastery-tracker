@@ -1,8 +1,9 @@
-"""Composition root for backend configuration, adapters, and services."""
+"""Composition root wiring config, adapters, and services."""
 
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -18,68 +19,34 @@ from .image_cache_service import ImageCacheService
 from .market_service import JunkMarketService
 from .worldstate_service import WorldStateService
 
+MARKET_CACHE_KEYS = {"junk": "wfm_ducats_v1", "baro": "wf_baro_oracle_v1", "bounties": "wf_bounties_v1"}
+
+
+def encode_json(payload: object) -> bytes:
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
 
 class ServiceContainer:
     def __init__(self, config: AppConfig | None = None) -> None:
         self.config = config or AppConfig.from_root()
-        self.cache_store = DiskCacheStore(self.config.cache_dir, logger=self.log)
-        self.base_http_client = HttpJsonClient(
-            user_agent=self.config.user_agent,
-            timeout=self.config.request_timeout,
-            attempts=self.config.retry_attempts,
-            retry_delay=self.config.retry_delay,
-        )
+        c = self.config
+        self.cache_store = DiskCacheStore(c.cache_dir, logger=self.log)
+        self.base_http_client = HttpJsonClient(user_agent=c.user_agent, timeout=c.request_timeout,
+                                               attempts=c.retry_attempts, retry_delay=c.retry_delay)
         self.wfm_client = RateLimitedHttpClient(
-            HttpJsonClient(
-                user_agent=self.config.user_agent,
-                timeout=self.config.wfm_timeout,
-                attempts=4,
-                retry_delay=self.config.retry_delay,
-            ),
-            min_interval=self.config.wm_rate_interval,
-        )
-        self.catalog_repo = CatalogRepository(
-            self.config,
-            http_client=self.base_http_client,
-            logger=self.log,
-        )
-        self.junk_service = JunkMarketService(
-            self.catalog_repo,
-            self.cache_store,
-            self.wfm_client,
-            self.config,
-            logger=self.log,
-        )
-        self.baro_service = BaroService(
-            self.catalog_repo,
-            self.cache_store,
-            self.base_http_client,
-            self.wfm_client,
-            self.config,
-            logger=self.log,
-        )
-        self.worldstate_service = WorldStateService(
-            self.catalog_repo,
-            self.cache_store,
-            self.base_http_client,
-            self.wfm_client,
-            self.config,
-            logger=self.log,
-        )
-        self.bounties_service = BountiesService(
-            self.catalog_repo,
-            self.cache_store,
-            self.base_http_client,
-            self.config,
-            logger=self.log,
-        )
+            HttpJsonClient(user_agent=c.user_agent, timeout=c.wfm_timeout, attempts=4, retry_delay=c.retry_delay),
+            min_interval=c.wm_rate_interval)
+        self.catalog_repo = CatalogRepository(c, http_client=self.base_http_client, logger=self.log)
+        args = (self.catalog_repo, self.cache_store)
+        self.junk_service = JunkMarketService(*args, self.wfm_client, c, logger=self.log)
+        self.baro_service = BaroService(*args, self.base_http_client, self.wfm_client, c, logger=self.log)
+        self.worldstate_service = WorldStateService(*args, self.base_http_client, self.wfm_client, c, logger=self.log)
+        self.bounties_service = BountiesService(*args, self.base_http_client, c, logger=self.log)
         self.image_cache_service = ImageCacheService(
-            featured_dir=Path(self.config.root_dir) / "assets" / "items",
-            cache_dir=Path(self.config.cache_dir) / "img",
-            user_agent=self.config.user_agent,
-            logger=self.log,
-        )
+            featured_dir=Path(c.root_dir) / "assets" / "items", cache_dir=Path(c.cache_dir) / "img",
+            user_agent=c.user_agent, logger=self.log)
         self._warm_ready: dict[str, bool] = {}
+        self._body_cache: dict[str, tuple[int, bytes]] = {}
 
     @staticmethod
     def log(message: str) -> None:
@@ -98,11 +65,7 @@ class ServiceContainer:
 
     def get_market_fast(self, kind: str, *, force: bool = False) -> dict:
         """Serve instant cached/snapshot data without blocking cold start, refreshing in background."""
-        service = {
-            "junk": self.junk_service,
-            "baro": self.baro_service,
-            "bounties": self.bounties_service,
-        }[kind]
+        service = {"junk": self.junk_service, "baro": self.baro_service, "bounties": self.bounties_service}[kind]
         if not force and not self._warm_ready.get(kind):
             snap = self.read_static_snapshot(kind)
             if snap:
@@ -111,6 +74,22 @@ class ServiceContainer:
         data = service.get_data(force=force)
         self._warm_ready[kind] = True
         return data
+
+    def get_market_body(self, kind: str, *, force: bool = False) -> bytes:
+        """Return pre-encoded JSON bytes, reusing them while the backing cache file is unchanged."""
+        if force:
+            return encode_json(self.get_market_fast(kind, force=True))
+        try:
+            sig = os.stat(self.cache_store.path_for(MARKET_CACHE_KEYS[kind])).st_mtime_ns
+        except OSError:
+            sig = None
+        hit = self._body_cache.get(kind)
+        if sig is not None and hit and hit[0] == sig and self._warm_ready.get(kind):
+            return hit[1]
+        body = encode_json(self.get_market_fast(kind, force=False))
+        if sig is not None and self._warm_ready.get(kind):
+            self._body_cache[kind] = (sig, body)
+        return body
 
     def _trigger_async_refresh(self, kind: str, service: object) -> None:
         if self._warm_ready.get(f"{kind}_inflight"):
@@ -132,12 +111,8 @@ class ServiceContainer:
         return create_handler_class(self)
 
     def warmup(self) -> None:
-        services = (
-            ("junk", self.junk_service.get_data),
-            ("baro", self.baro_service.get_data),
-            ("bounties", self.bounties_service.get_data),
-            ("worldstate", self.worldstate_service.get_data),
-        )
+        services = (("junk", self.junk_service.get_data), ("baro", self.baro_service.get_data),
+                    ("bounties", self.bounties_service.get_data), ("worldstate", self.worldstate_service.get_data))
         for name, fetch in services:
             try:
                 started = time.time()

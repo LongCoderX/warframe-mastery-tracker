@@ -14,15 +14,9 @@ from .http_client import HttpJsonClient
 
 
 class CatalogRepository:
-    def __init__(
-        self,
-        config: AppConfig,
-        *,
-        http_client: HttpJsonClient | None = None,
-        logger: Callable[[str], None] | None = None,
-    ) -> None:
-        self._config = config
-        self._http = http_client
+    def __init__(self, config: AppConfig, *, http_client: HttpJsonClient | None = None,
+                 logger: Callable[[str], None] | None = None) -> None:
+        self._config, self._http = config, http_client
         self._logger = logger or (lambda _message: None)
         self._lock = threading.Lock()
         self._catalog: list[dict] | None = None
@@ -35,26 +29,24 @@ class CatalogRepository:
 
     @staticmethod
     def norm_item_name(value: object) -> str:
-        name = re.sub(
-            r"\s*\((Intact|Exceptional|Flawless|Radiant)\)\s*$",
-            "",
-            str(value or "").strip(),
-            flags=re.IGNORECASE,
-        )
+        name = re.sub(r"\s*\((Intact|Exceptional|Flawless|Radiant)\)\s*$", "",
+                      str(value or "").strip(), flags=re.IGNORECASE)
         return name.strip().lower()
 
+    def _read_json(self, path: str) -> object:
+        with Path(path).open(encoding="utf-8") as handle:
+            return json.load(handle)
+
     def load_catalog(self) -> list[dict]:
-        if self._catalog is not None:
-            return self._catalog
-        with self._lock:
-            if self._catalog is None:
-                try:
-                    with Path(self._config.catalog_path).open(encoding="utf-8") as handle:
-                        payload = json.load(handle)
-                    self._catalog = payload.get("items") if isinstance(payload, dict) else []
-                except Exception as exc:
-                    self._logger(f"无法读取 {self._config.catalog_path}: {exc}")
-                    self._catalog = []
+        if self._catalog is None:
+            with self._lock:
+                if self._catalog is None:
+                    try:
+                        payload = self._read_json(self._config.catalog_path)
+                        self._catalog = payload.get("items") if isinstance(payload, dict) else []
+                    except Exception as exc:
+                        self._logger(f"无法读取 {self._config.catalog_path}: {exc}")
+                        self._catalog = []
         return self._catalog or []
 
     def _download_zh(self) -> dict:
@@ -76,56 +68,49 @@ class CatalogRepository:
             return {}
 
     def load_zh(self) -> dict:
-        if self._zh is not None:
-            return self._zh
-        with self._lock:
-            if self._zh is None:
-                data: dict = {}
-                for path in (self._config.zh_raw_path, self._config.zh_cache_path):
-                    try:
-                        with Path(path).open(encoding="utf-8") as handle:
-                            candidate = json.load(handle)
-                        if isinstance(candidate, dict) and candidate:
-                            data = candidate
-                            break
-                    except Exception:
-                        continue
-                self._zh = data or self._download_zh()
+        if self._zh is None:
+            with self._lock:
+                if self._zh is None:
+                    data: dict = {}
+                    for path in (self._config.zh_raw_path, self._config.zh_cache_path):
+                        try:
+                            candidate = self._read_json(path)
+                            if isinstance(candidate, dict) and candidate:
+                                data = candidate
+                                break
+                        except Exception:
+                            continue
+                    self._zh = data or self._download_zh()
         return self._zh or {}
 
     def catalog_zh_by_ref(self) -> dict[str, str]:
         if self._zh_by_ref is None:
-            result = {}
-            for item in self.load_catalog():
-                ref = self.norm_ref(item.get("gameRef")).lower()
-                if ref and item.get("zh"):
-                    result[ref] = item["zh"]
-            self._zh_by_ref = result
+            self._zh_by_ref = {ref: item["zh"] for item in self.load_catalog()
+                               if (ref := self.norm_ref(item.get("gameRef")).lower()) and item.get("zh")}
         return self._zh_by_ref
 
+    @staticmethod
+    def _zh_entry(zh_raw: dict, key: object) -> str:
+        entry = zh_raw.get(key)
+        return entry["name"] if isinstance(entry, dict) and entry.get("name") else ""
+
     def zh_name(self, uid: str, en_name: str, wfm_item: dict | None = None) -> str:
-        # Prefer official Warframe Market international zh-hans community name first.
         if wfm_item:
-            wfm_zh = ((((wfm_item.get("i18n") or {}).get("zh-hans") or {}).get("name")) or "").strip()
-            if wfm_zh:
-                return wfm_zh
+            wfm_zh = ((wfm_item.get("i18n") or {}).get("zh-hans") or {}).get("name")
+            if wfm_zh and wfm_zh.strip():
+                return wfm_zh.strip()
         zh_raw = self.load_zh()
         for key in (uid, self.norm_ref(uid)):
-            entry = zh_raw.get(key)
-            if isinstance(entry, dict) and entry.get("name"):
-                return entry["name"]
+            if hit := self._zh_entry(zh_raw, key):
+                return hit
         if wfm_item:
             wref = self.norm_ref(wfm_item.get("gameRef"))
             for key in (wfm_item.get("gameRef"), wref):
-                entry = zh_raw.get(key)
-                if isinstance(entry, dict) and entry.get("name"):
-                    return entry["name"]
-            name = self.catalog_zh_by_ref().get(wref.lower())
-            if name:
-                return name
-            wfm_name = self.wfm_item_name(wfm_item)
-            if wfm_name:
-                return wfm_name
+                if hit := self._zh_entry(zh_raw, key):
+                    return hit
+            for name in (self.catalog_zh_by_ref().get(wref.lower()), self.wfm_item_name(wfm_item)):
+                if name:
+                    return name
         return en_name
 
     @staticmethod

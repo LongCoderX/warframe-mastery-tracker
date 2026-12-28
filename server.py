@@ -3,33 +3,31 @@
 
 from __future__ import annotations
 
-import argparse
 import sys
-from http.server import ThreadingHTTPServer
 
-from backend.container import ServiceContainer
-
-_default_container: ServiceContainer | None = None
+_default_container = None
 
 
-def _get_container() -> ServiceContainer:
+def _get_container():
     global _default_container
     if _default_container is None:
+        from backend.container import ServiceContainer
+
         _default_container = ServiceContainer()
     return _default_container
 
 
 def get_junk_data(force: bool = False) -> dict:
-    """Backward-compatible facade used by scripts/build_market_snapshot.py."""
     return _get_container().junk_service.get_data(force=force)
 
 
 def get_baro_data(force: bool = False) -> dict:
-    """Backward-compatible facade used by scripts/build_market_snapshot.py."""
     return _get_container().baro_service.get_data(force=force)
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args():
+    import argparse
+
     parser = argparse.ArgumentParser(description="Warframe tracker local server")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
@@ -41,10 +39,12 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    from http.server import ThreadingHTTPServer
+
     args = parse_args()
     if args.host not in ("127.0.0.1", "localhost", "::1"):
         print(f"[warn] 正在监听非回环地址 {args.host}，请确保处于可信局域网环境", file=sys.stderr)
-    container = ServiceContainer()
+    container = _get_container()
     if not args.no_warm:
         container.start_background_warmup()
     httpd = ThreadingHTTPServer((args.host, args.port), container.handler_class())

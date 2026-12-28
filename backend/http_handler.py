@@ -108,7 +108,7 @@ def create_handler_class(
                 super().log_message(fmt, *args)
 
         def _json_response(self, code: int, payload: object, *, head_only: bool = False) -> None:
-            body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            body = payload if isinstance(payload, bytes) else json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -158,9 +158,9 @@ def create_handler_class(
             force = want_force and not head_only and allow_force_refresh(parsed.path)
             routes = {
                 "/api/worldstate": lambda: container.worldstate_service.get_data(force=force),
-                "/api/bounties": lambda: container.get_market_fast("bounties", force=force),
-                "/api/market/junk": lambda: container.get_market_fast("junk", force=force),
-                "/api/market/baro": lambda: container.get_market_fast("baro", force=force),
+                "/api/bounties": lambda: container.get_market_body("bounties", force=force),
+                "/api/market/junk": lambda: container.get_market_body("junk", force=force),
+                "/api/market/baro": lambda: container.get_market_body("baro", force=force),
                 "/api/market/health": lambda: {"ok": True, "time": iso(time.time())},
             }
             action = routes.get(parsed.path)

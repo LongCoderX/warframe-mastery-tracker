@@ -12,13 +12,8 @@ from typing import Callable
 
 
 class DiskCacheStore:
-    def __init__(
-        self,
-        cache_dir: str | Path,
-        *,
-        clock: Callable[[], float] = time.time,
-        logger: Callable[[str], None] | None = None,
-    ) -> None:
+    def __init__(self, cache_dir: str | Path, *, clock: Callable[[], float] = time.time,
+                 logger: Callable[[str], None] | None = None) -> None:
         self._dir = Path(cache_dir)
         self._clock = clock
         self._logger = logger or (lambda _message: None)
@@ -52,21 +47,14 @@ class DiskCacheStore:
             os.replace(temporary, path)
         return timestamp
 
-    def get_or_fetch(
-        self,
-        key: str,
-        ttl: float,
-        loader: Callable[[], object],
-        *,
-        force: bool = False,
-    ) -> tuple[object, float, bool]:
+    def get_or_fetch(self, key: str, ttl: float, loader: Callable[[], object], *,
+                     force: bool = False) -> tuple[object, float, bool]:
         cached = self.load(key)
         if cached and not force and self._clock() - float(cached.get("fetchedAt", 0)) <= ttl:
             return cached["data"], float(cached["fetchedAt"]), False
         try:
             data = loader()
-            fetched_at = self.store(key, data)
-            return data, fetched_at, False
+            return data, self.store(key, data), False
         except Exception as exc:
             if cached:
                 self._logger(f"上游请求失败，使用过期缓存 {key}: {exc}")

@@ -30,21 +30,9 @@ def _read_bounded(stream: object, max_bytes: int) -> bytes:
 
 
 class HttpJsonClient:
-    def __init__(
-        self,
-        *,
-        user_agent: str,
-        timeout: float = 25,
-        attempts: int = 3,
-        retry_delay: float = 0.6,
-        max_bytes: int = DEFAULT_MAX_BYTES,
-        sleeper: Callable[[float], None] = time.sleep,
-    ) -> None:
-        self._headers = {
-            "User-Agent": user_agent,
-            "Accept": "application/json",
-            "Accept-Encoding": "gzip",
-        }
+    def __init__(self, *, user_agent: str, timeout: float = 25, attempts: int = 3, retry_delay: float = 0.6,
+                 max_bytes: int = DEFAULT_MAX_BYTES, sleeper: Callable[[float], None] = time.sleep) -> None:
+        self._headers = {"User-Agent": user_agent, "Accept": "application/json", "Accept-Encoding": "gzip"}
         self._timeout = timeout
         self._attempts = max(1, attempts)
         self._retry_delay = retry_delay
@@ -63,21 +51,16 @@ class HttpJsonClient:
                     raw = _read_bounded(gz, self._max_bytes)
             return json.loads(raw.decode("utf-8"))
 
-    def get_json(
-        self,
-        url: str,
-        *,
-        headers: Mapping[str, str] | None = None,
-        timeout: float | None = None,
-    ) -> object:
+    def get_json(self, url: str, *, headers: Mapping[str, str] | None = None,
+                 timeout: float | None = None, attempts: int | None = None) -> object:
+        total = self._attempts if attempts is None else max(1, attempts)
         last_error: Exception | None = None
-        for attempt in range(self._attempts):
+        for attempt in range(total):
             try:
                 return self._once(url, headers, timeout or self._timeout)
             except urllib.error.HTTPError as exc:
                 last_error = exc
-                retryable = exc.code == 429 or exc.code >= 500
-                if not retryable or attempt + 1 >= self._attempts:
+                if not (exc.code == 429 or exc.code >= 500) or attempt + 1 >= total:
                     raise
                 if exc.code == 429:
                     try:
@@ -89,7 +72,7 @@ class HttpJsonClient:
                     self._sleep(self._retry_delay * (attempt + 1))
             except Exception as exc:
                 last_error = exc
-                if attempt + 1 >= self._attempts:
+                if attempt + 1 >= total:
                     raise
                 self._sleep(self._retry_delay * (attempt + 1))
         raise last_error or RuntimeError(f"Unable to fetch {url}")
@@ -98,14 +81,9 @@ class HttpJsonClient:
 class RateLimitedHttpClient:
     """Decorator that guarantees a minimum interval between requests."""
 
-    def __init__(
-        self,
-        client: HttpJsonClient,
-        *,
-        min_interval: float = 0.35,
-        clock: Callable[[], float] = time.monotonic,
-        sleeper: Callable[[float], None] = time.sleep,
-    ) -> None:
+    def __init__(self, client: HttpJsonClient, *, min_interval: float = 0.35,
+                 clock: Callable[[], float] = time.monotonic,
+                 sleeper: Callable[[float], None] = time.sleep) -> None:
         self._client = client
         self._interval = max(0.0, min_interval)
         self._clock = clock

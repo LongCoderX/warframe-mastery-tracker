@@ -26,6 +26,7 @@ class AppConfig:
     retry_attempts: int = 3
     retry_delay: float = 0.6
     wm_rate_interval: float = 0.35
+    request_fast_timeout: float = 2.5
     user_agent: str = "warframe-mastery-tracker/0.1 (personal project)"
 
     @classmethod
@@ -33,8 +34,7 @@ class AppConfig:
         root_dir = Path(root or Path(__file__).resolve().parent.parent).resolve()
         cache_dir = root_dir / ".cache"
         return cls(
-            root_dir=root_dir,
-            cache_dir=cache_dir,
+            root_dir=root_dir, cache_dir=cache_dir,
             catalog_path=root_dir / "data" / "market_catalog.json",
             zh_raw_path=root_dir / "data" / "raw" / "zh.json",
             zh_cache_path=cache_dir / "zh.json",
