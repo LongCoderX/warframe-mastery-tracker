@@ -8,7 +8,7 @@ const WORLD_ROWS = [
 export function createFrontpageView({
   rootEl, worldState, mastery, market, quests, weekly, news, assets, utils, onNavigate, onOpenItem,
 }) {
-  const { escapeHtml, formatCountdown, formatNumber } = utils;
+  const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
   let active3dId = '';
   let curioMode = 'preview';
   let bound = false;
@@ -49,8 +49,19 @@ export function createFrontpageView({
     return `<div class="side-panel__head"><h3>本周必做速勾</h3><span class="tag-pill tag-pill--olive">${snap.completed}/${snap.total}</span></div><div class="weekly-mini-list">${rows}</div>`;
   }
 
-  function render() {
+  function render(worldSnap) {
     const brief = news.getVersionBrief();
+    const officialNews = Array.isArray(worldSnap?.news) && worldSnap.news.length
+      ? worldSnap.news
+      : (brief.highlights || []);
+    const leadNews = officialNews[0] || {
+      title: '前往 Warframe 官方新闻中心查看最新公告',
+      url: 'https://www.warframe.com/news',
+      date: brief.updatedAt,
+      tag: '官方公告',
+    };
+    const leadNewsHref = safeUrl(leadNews.url) || 'https://www.warframe.com/news';
+    const subNews = officialNews.slice(1, 4);
     const leadBuild = news.getPopularBuilds()[1] || news.getPopularBuilds()[0];
     const baro = market.getBaroSnapshot();
     const baroCmp = market.compareBaro(baro, { auto: true });
@@ -61,9 +72,19 @@ export function createFrontpageView({
     const buildItem = findItem(leadBuild?.frame);
     const spotlights = assets.getFeaturedItems().map((fi) => ({ fi, matched: findItem(fi.name) })).filter((x) => x.matched).slice(0, 4);
 
-    const hlHtml = (brief.highlights || []).map((hl) => (
-      `<div class="hero-hl"><strong>[${escapeHtml(hl.tag)}] ${escapeHtml(hl.title)}</strong><span>${escapeHtml(hl.detail)}</span></div>`
-    )).join('');
+    const hlHtml = subNews.map((item) => {
+      const href = safeUrl(item.url);
+      const inner = `
+        <div class="hero-hl__meta">
+          <span>${escapeHtml(item.tag || '官方公告')}</span>
+          <span>${escapeHtml(item.date || '')}</span>
+        </div>
+        <strong>${escapeHtml(item.title)}</strong>
+        <span class="hero-hl__more">阅读官方公告 ↗</span>`;
+      return href
+        ? `<a class="hero-hl" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+        : `<div class="hero-hl">${inner}</div>`;
+    }).join('');
 
     const cyclesHtml = WORLD_ROWS.map(([key, icon, sub]) => {
       const c = cycles[key];
@@ -121,9 +142,12 @@ export function createFrontpageView({
               <img class="hero-story__img" src="${escapeHtml(assets.resolveGenerated('hero-cetus-dawn'))}" alt="晨曦希图斯奥罗金高塔">
               <div class="hero-story__scrim"></div>
               <div class="hero-story__content">
-                <span class="hero-kicker">${escapeHtml(brief.version)} · 焦点速报</span>
-                <h2 class="hero-title">${escapeHtml(brief.edition)}：Tau 远征、周常收益与虚空商情全览</h2>
-                <p class="hero-summary">${escapeHtml(brief.summary)}</p>
+                <span class="hero-kicker">${escapeHtml(leadNews.tag || '官方公告')}${leadNews.date ? ` · ${escapeHtml(leadNews.date)}` : ''}</span>
+                <h2 class="hero-title"><a class="hero-title-link" href="${escapeHtml(leadNewsHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(leadNews.title)} ↗</a></h2>
+                <p class="hero-summary">
+                  <span>同步自 Warframe 官方公告频道，点击标题或下方动态直达官方原文。</span>
+                  <a class="hero-all-link" href="https://www.warframe.com/news" target="_blank" rel="noopener noreferrer">全部官方新闻 ↗</a>
+                </p>
                 <div class="hero-highlights">${hlHtml}</div>
               </div>
             </div>

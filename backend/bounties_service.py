@@ -75,7 +75,7 @@ BOUNTY_TITLE_ZH = {
 REWARD_TERM_ZH = {
     "Aya": "阿耶精华",
     "Endo": "内融核心",
-    "Credits Cache": "星币储藏箱",
+    "Credits Cache": "现金储藏箱",
     "Cryotic": "永冻晶矿",
     "Kuva": "赤毒",
     "Grokdrul": "格罗克德鲁",

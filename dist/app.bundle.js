@@ -345,6 +345,22 @@
       }
       return null;
     }
+    async loadOfficialNews() {
+      const isFile = this.win?.location?.protocol === "file:";
+      if (!isFile) {
+        const data = await this._firstJson("news", [
+          [`${this.basePath}market/news.json`, "static"]
+        ]);
+        if (data)
+          return data;
+      }
+      const embedded = this._embedded("news");
+      if (embedded) {
+        this.sources.news = "embedded";
+        return embedded;
+      }
+      return null;
+    }
     async loadWorldState() {
       if (this.win?.location?.protocol === "file:") {
         this.sources.worldstate = "offline";
@@ -381,14 +397,15 @@
     }
     async refreshAll({ force = false } = {}) {
       const data = this.getStaticData();
-      const [junk, baro, bounties, worldState, assets] = await Promise.all([
+      const [junk, baro, bounties, worldState, officialNews, assets] = await Promise.all([
         this.loadMarketJunk({ refresh: force }),
         this.loadMarketBaro({ refresh: force }),
         this.loadBounties({ refresh: force }),
         this.loadWorldState(),
+        this.loadOfficialNews(),
         this.loadAssetConfigs()
       ]);
-      return { data, junk, baro, bounties, worldState, assets };
+      return { data, junk, baro, bounties, worldState, officialNews, assets };
     }
   }
 
@@ -477,6 +494,7 @@
         archonHunt: remote?.archonHunt || null,
         fissures: remote?.fissures || { count: 0, active: [], available: false },
         voidTrader: remote?.voidTrader || null,
+        news: Array.isArray(remote?.news) ? remote.news : [],
         notices
       };
     }
@@ -936,14 +954,14 @@
   var STORAGE_KEY3 = "weekly.state";
   var WEEK_MS = 7 * 24 * 60 * 60 * 1000;
   var TASKS = [
-    { id: "archon-hunt", title: "执刑官猎杀", description: "完成本周三阶段执刑官猎杀，获取执刑官源力石（漂泊者营地解锁）。" },
-    { id: "deep-research", title: "深层科研 / 时光科研", description: "在火卫二解剖圣所或 1999 霍瓦尼亚完成本周科研挑战与高阶奖励。" },
-    { id: "netracells", title: "解剖圣所 · 网细胞 ×5", description: "每周 5 次搜索脉冲，稳定产出执刑官源力石与稀有赋能。" },
-    { id: "teshin-steel-path", title: "泰辛 · 钢铁之路荣誉轮换", description: "在中继站泰辛处用钢铁精华兑换本周限定物品（暗影塑形块蓝图 / 赤毒 / 裂罅解码器等）。" },
-    { id: "iron-wake-palladino", title: "地球·铁醒 帕拉蒂诺兑换", description: "在钢铁防线据点用裂罅碎银兑换本周未开裂罅 MOD、35,000 赤毒与星币。" },
-    { id: "kahl-garrison", title: "漂泊者营地 · 奇普（卡尔驻军）", description: "完成「击破合一众」每周任务获取储备，兑换执刑官 MOD 与武器蓝图。" },
-    { id: "duviri-circuit", title: "双衍王境 · 无尽回廊", description: "推进普通回廊（战甲蓝图）或钢铁之路回廊（灵化之源适配器）每周奖励轨道。" },
-    { id: "nightwave-weekly", title: "午夜电波每周行动", description: "完成午夜电波每周/精英每周行动，积累声望兑换泥炭萃取物、奥罗金催化剂与反应堆。" }
+    { id: "archon-hunt", title: "执刑官猎杀", description: "完成本周三阶段执刑官猎杀，获取执刑官源力石（完成《破障者》后解锁）。" },
+    { id: "deep-research", title: "深层科研 / 时光科研", description: "在火卫二解剖圣所或霍瓦尼亚完成本周科研挑战，获取高阶奖励与执刑官源力石。" },
+    { id: "netracells", title: "解剖圣所 · 衰退室 ×5", description: "每周 5 次搜索脉冲（深层科研消耗 2 次），稳定产出执刑官源力石与稀有赋能。" },
+    { id: "teshin-steel-path", title: "Teshin · 钢铁之路荣誉", description: "在中继站 Teshin 处用钢铁精华兑换本周轮换奖励（Umbra Forma 蓝图 / 赤毒 / 裂罅破解器等）。" },
+    { id: "iron-wake-palladino", title: "地球 · 钢铁守望（Palladino）", description: "在钢铁防线飞地用裂罅碎块向 Palladino 兑换本周未开裂罅 MOD、35,000 赤毒与现金。" },
+    { id: "kahl-garrison", title: "漂泊者营地 · 切片哥（卡尔驻军）", description: "完成卡尔每周「击溃合一众」任务获取存货储备，兑换执刑官 MOD 与武器蓝图。" },
+    { id: "duviri-circuit", title: "双衍王境 · 无尽回廊", description: "推进普通回廊（战甲蓝图）或钢铁之路回廊（灵化之源）每周奖励轨道。" },
+    { id: "nightwave-weekly", title: "午夜电波每周行动", description: "完成午夜电波每周与精英每周行动，积累声望兑换泥炭萃取物、奥罗金催化剂与奥罗金反应堆。" }
   ];
   function weekInfo(now) {
     const date = new Date(Number(now));
@@ -1028,14 +1046,14 @@
 
   // src/core/newsGuideService.js
   var VERSION_BRIEF = {
-    edition: "暖阳中继站 · 始源日报",
-    version: "Warframe 国际服简体中文",
+    edition: "暖阳中继站 · SolRelay",
+    version: "官方公告",
     updatedAt: "2026-12",
-    summary: "术语与配卡严格对齐灰机 Wiki 国际服中文：涵盖全平原赏金监控、主线优先开图路线、824 件军械库精通与实时虚空市集。",
+    summary: "聚合 Warframe 官方公告、四界实时时钟、全平原赏金监控、军械库精通与虚空市集行情。",
     highlights: [
-      { title: "萌新开图：主线与接合点绝对优先", detail: "前期以推星图接合点与主线为主，尽早加满研氏族拿生存战甲与主输出武器，不要卡死在平原声望。", tag: "开图" },
-      { title: "每周必做：执刑官、网细胞与泰辛轮换", detail: "执刑官猎杀、解剖圣所网细胞、泰辛钢铁之路荣誉与地球铁醒帕拉蒂诺每周必清。", tag: "周常" },
-      { title: "虚空经济：先查阿耶精华与杜卡德汇率", detail: "巴罗在港先看可交易物品临界汇率；离港期间可关注金垃圾低位囤币。", tag: "市集" }
+      { title: "Prime 重生新年活动即将上线", url: "https://www.warframe.com/en/news/prime-resurgence-new-years-event-2027", date: "2026-12-22", tag: "Prime" },
+      { title: "在线收听《Warframe：Tau》官方原声带", url: "https://www.warframe.com/news/warframe-tau-official-soundtrack", date: "2026-12-15", tag: "官方影音" },
+      { title: "在《Warframe：Tau》中觉醒于一个新的星系", url: "https://www.warframe.com/tau", date: "2026-12-09", tag: "官方公告" }
     ]
   };
   var POPULAR_BUILDS = [
@@ -1051,9 +1069,9 @@
       id: "wisp",
       frame: "Wisp Prime",
       role: "全能辅助 / 移速攻速",
-      mods: ["暗影 聚精会神", "盲怒", "持久力 Prime", "川流不息 Prime", "适应", "融合储能微粒"],
+      mods: ["暗影 聚精会神", "盲怒", "持久力 Prime", "川流不息 Prime", "适应", "融合储能池"],
       arcanes: ["蜕化·升腾", "蜕化·效能"],
-      playstyle: "三色储能微粒提供生命上限、回复、射速攻速与控场电击，兼顾团队生存、跑图效率与裂隙速刷。"
+      playstyle: "三色储能池提供生命上限、回复、射速攻速与控场电击，兼顾团队生存、跑图效率与裂隙速刷。"
     },
     {
       id: "saryn",
@@ -1061,7 +1079,7 @@
       role: "大范围清图 / 武器增伤",
       mods: ["延伸", "过度延展", "暗影 聚精会神", "持久力 Prime", "川流不息 Prime", "翻滚防护"],
       arcanes: ["蜕化·升腾", "赋能·充沛"],
-      playstyle: "以「毒性孢子」配合「剧毒鞭苔」持续扩散腐蚀伤害，精英圣殿突袭与防御清图标杆。"
+      playstyle: "以「毒性孢子」配合「剧毒鞭笞」持续扩散腐蚀伤害，精英圣殿突袭与防御清图标杆。"
     },
     {
       id: "mesa",
@@ -1078,7 +1096,7 @@
       {
         title: "① 第一时间加入满研究氏族道场",
         when: "开局 MR 0–2 立刻做",
-        detail: "建造氏族钥匙进入道场，直接用星币复制 Wukong、Nezha、伊格尼斯·亡魂、各类武器蓝图与龙钥（开火卫二遗迹腐化 MOD 必备）。"
+        detail: "建造氏族钥匙进入道场，直接用现金复制 Wukong、Nezha、伊格尼斯·亡魂、各类武器蓝图与龙钥（开火卫二遗迹腐化 MOD 必备）。"
       },
       {
         title: "② 主线优先推进《第二场梦》→《内战》",
@@ -1103,7 +1121,7 @@
         mr: 0,
         role: "首选全能生存甲",
         source: "氏族道场「Tenno 实验室」直接复制蓝图",
-        reason: "1 技能「天圣双身」自动帮打、2 技能「筋斗行云」高速飞行无视激光并回血、3 技能高护甲 + 3 次被动免死，公认萌新开图最强保姆甲。"
+        reason: "1 技能「天圣双身」自动帮打、2 技能「筋斗游云」高速飞行无视激光并回血、3 技能「三头六臂」高护甲 + 3 次被动免死，公认萌新开图最强保姆甲。"
       },
       {
         name: "Rhino",
@@ -1119,7 +1137,7 @@
         mr: 0,
         role: "高机动免控生存",
         source: "氏族道场「Tenno 实验室」直接复制蓝图",
-        reason: "3 技能「乾坤火圈」提供 90% 减伤并免疫一切异常与击倒，2 技能产血蓝球续航极强，手感轻快。"
+        reason: "3 技能「混天火绫」提供 90% 减伤并免疫异常与击倒，2 技能「乾坤火圈」产血蓝球续航极强，手感轻快。"
       }
     ],
     starterWeapons: [
@@ -1128,7 +1146,7 @@
         en: "Hek",
         mr: 4,
         slot: "主武器 · 霰弹枪",
-        source: "轨道飞行器商店 25,000 星币买蓝图",
+        source: "轨道飞行器商店 25,000 现金买蓝图",
         reason: "前期单发伤害最扎实的霰弹枪，装上基础伤害与多重射击（进阶配钢铁防线「散射正义」），轻松秒杀全部星球接合点魅影。"
       },
       {
@@ -1161,8 +1179,8 @@
     { stage: "1 · 启程开图", goal: "地球 → 金星 → 水星 → 火星（主线优先）", tasks: ["完成《觉醒》《沃尔的战利品》，立刻加入满研氏族", "刷金星「豺狼」做 Rhino 或道场直接拿 Wukong", "升到 MR 4 造「海克」，做支线《僵局协议》拿「驱魔之刃」"] },
     { stage: "2 · 接合点平推", goal: "火卫一 / 谷神星 → 木星 → 土星 → 天王星", tasks: ["沿接合点任务直推主线，火卫二刷遗迹攒基础腐化 MOD（盲怒/瞬时坚毅/弹指瞬技/心志偏狭）", "同步开启《第二场梦》与《内战》，解锁指挥官与突击", "升到 MR 9 在道场复制「伊格尼斯·亡魂」提升清图效率"] },
     { stage: "3 · 新纪筹备", goal: "提前完成《澎湃狂潮》与《惊惧之心》", tasks: ["建造「航道星舰」并顺手造出「虚空锐将」殁世机甲", "打通冥王星与塞德娜接合点，完成《牺牲》拿 Excalibur Umbra", "推进《新纪之战》领取主力神器「太始弓」"] },
-    { stage: "4 · 扎里曼与仲裁", goal: "清空全部普通星图节点，解锁仲裁与钢铁之路", tasks: ["完成《扎里曼的天使》获取「奏凯」等灵化武器与「蜕化」系列赋能", "打仲裁换取全套「镀层」MOD（如「镀层 分裂膛室」）与「翻滚防护」「适应」", "开启钢铁之路，用泰辛每周轮换与无尽回廊获取灵化之源"] },
-    { stage: "5 · 终局周常", goal: "稳定收割高价值周常与终局配装", tasks: ["每周清执刑官猎杀、解剖圣所网细胞 ×5、深层科研 / 1999 时光科研", "地球·铁醒帕拉蒂诺周常换裂罅，无尽回廊拿核心灵化武器（如灵化托里德）", "结合虚空市集比价与全平原赏金监控按需补齐收藏"] }
+    { stage: "4 · 扎里曼与仲裁", goal: "清空全部普通星图节点，解锁仲裁与钢铁之路", tasks: ["完成《扎里曼的天使》获取「奏凯」等灵化武器与「蜕化」系列赋能", "打仲裁换取全套「镀层」MOD（如「镀层 分裂膛室」）与「翻滚防护」「适应」", "开启钢铁之路，用 Teshin 每周轮换与无尽回廊获取灵化之源"] },
+    { stage: "5 · 终局周常", goal: "稳定收割高价值周常与终局配装", tasks: ["每周清执刑官猎杀、解剖圣所衰退室 ×5、深层科研 / 时光科研", "地球·钢铁守望向 Palladino 换未开裂罅，无尽回廊拿核心灵化武器（如灵化托里德）", "结合虚空市集比价与全平原赏金监控按需补齐收藏"] }
   ];
   var QUICK_TIPS = [
     { category: "MOD 基石", title: "优先升满核心基础卡与镀层卡", detail: "膛线/黄蜂螫刺/压迫点先升到 8 级即可省大量内融核心；进仲裁后第一时间换齐「镀层 分裂膛室」「适应」「翻滚防护」。" },
@@ -1660,7 +1678,12 @@
       repo.sources.bounties = "cached";
     }
     const cachedWorld = storage.get("worldState.last", null);
-    const initialWorld = await worldState.getSnapshot(cachedWorld || null);
+    const embeddedNews = Array.isArray(embedded?.news?.items) ? embedded.news.items : [];
+    const seededWorld = cachedWorld ? {
+      ...cachedWorld,
+      news: Array.isArray(cachedWorld.news) && cachedWorld.news.length ? cachedWorld.news : embeddedNews
+    } : embeddedNews.length ? { news: embeddedNews } : null;
+    const initialWorld = await worldState.getSnapshot(seededWorld);
     async function refreshAll({ force = false } = {}) {
       const refreshed = await repo.refreshAll({ force });
       mastery.setCatalog(refreshed.data.items, refreshed.data.groups);
@@ -1673,9 +1696,14 @@
         bounties.ingestSnapshot(refreshed.bounties);
         bounties.triggerNotifications(refreshed.bounties);
       }
-      if (refreshed.worldState)
-        storage.set("worldState.last", refreshed.worldState);
-      const world = await worldState.getSnapshot(refreshed.worldState);
+      const fallbackNews = Array.isArray(refreshed.officialNews?.items) ? refreshed.officialNews.items : embeddedNews;
+      const mergedRemoteWorld = refreshed.worldState ? {
+        ...refreshed.worldState,
+        news: Array.isArray(refreshed.worldState.news) && refreshed.worldState.news.length ? refreshed.worldState.news : fallbackNews
+      } : fallbackNews.length ? { news: fallbackNews } : null;
+      if (mergedRemoteWorld)
+        storage.set("worldState.last", mergedRemoteWorld);
+      const world = await worldState.getSnapshot(mergedRemoteWorld);
       const snapshot = {
         data: refreshed.data,
         junk: refreshed.junk || market.getJunkSnapshot(),
@@ -1699,7 +1727,7 @@
     };
     const isFile = win?.location?.protocol === "file:";
     const nowMs = clock();
-    const needsRevalidate = !isFile && (!junk || !baro || !bountySnap || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs));
+    const needsRevalidate = !isFile && (!junk || !baro || !bountySnap || !initialWorld?.news?.length || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs));
     if (needsRevalidate) {
       Promise.resolve().then(() => refreshAll({ force: false }).catch(() => {}));
     }
@@ -2037,10 +2065,10 @@
     onNavigate,
     onRefresh
   }) {
-    const { escapeHtml, formatCountdown, formatNumber } = utils;
+    const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
     let activeChannel = "frontpage";
     let refreshing = false;
-    let lastSources = {};
+    let officialNews = [];
     function renderMrInner() {
       const stats = mastery.getStats();
       const pct = stats.total ? Math.round(stats.mastered / stats.total * 100) : 0;
@@ -2073,6 +2101,9 @@
       `;
       }).join('<span class="ticker-sep" aria-hidden="true">·</span>');
       const goldLabel = goldTier?.refPrice != null ? `金垃圾参考 ${escapeHtml(formatNumber(goldTier.refPrice, 2))}p${rate ? ` (${escapeHtml(formatNumber(rate, 2))} 币/p)` : ""}` : "金垃圾行情待同步";
+      const topNews = officialNews[0];
+      const topNewsHref = safeUrl(topNews?.url);
+      const newsChip = topNews && topNewsHref ? `<a class="ticker-chip ticker-link" href="${escapeHtml(topNewsHref)}" target="_blank" rel="noopener noreferrer"><strong>官方公告</strong> <span>${escapeHtml(topNews.title)} ↗</span></a>` : "";
       return `
       <div class="ticker-group">
         ${cycleHtml}
@@ -2083,8 +2114,7 @@
         </span>
         <span class="ticker-sep" aria-hidden="true">·</span>
         <span class="ticker-chip"><strong>${goldLabel}</strong></span>
-        <span class="ticker-sep" aria-hidden="true">·</span>
-        <span class="ticker-chip"><strong>开图提醒</strong> <span>主线优先，提前备好航道星舰与虚空锐将</span></span>
+        ${newsChip ? `<span class="ticker-sep" aria-hidden="true">·</span>${newsChip}` : ""}
         <span class="ticker-sep" aria-hidden="true">·</span>
       </div>
     `;
@@ -2104,8 +2134,6 @@
     `;
     }
     function renderMasthead() {
-      const today = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "short" }).format(new Date);
-      const modeLabel = lastSources.junk === "api" || lastSources.worldstate === "api" ? "在线实时模式" : "离线快照 · 确定性时钟";
       const markUrl = assets.resolveIcon("solrelay-mark");
       const tabsHtml = CHANNELS.map((ch) => `
       <button type="button" class="channel-tab${ch.id === activeChannel ? " is-active" : ""}"
@@ -2114,10 +2142,6 @@
       </button>
     `).join("");
       mastheadEl.innerHTML = `
-      <div class="masthead-topline">
-        <span>SOLRELAY 始源日报 · ${escapeHtml(today)} · ${escapeHtml(modeLabel)}</span>
-        <span class="masthead-topline-note">国际服简体中文 · 对齐灰机 Wiki 译名</span>
-      </div>
       <div class="masthead-main">
         <button type="button" class="brand-lockup" data-channel="frontpage" aria-label="返回今日头版">
           <img class="brand-mark" src="${escapeHtml(markUrl)}" alt="暖阳中继站徽标" width="42" height="42">
@@ -2150,8 +2174,9 @@
       }
     });
     function render(snapshot) {
-      if (snapshot?.sources)
-        lastSources = snapshot.sources;
+      if (Array.isArray(snapshot?.worldState?.news)) {
+        officialNews = snapshot.worldState.news;
+      }
       renderTicker();
       renderMasthead();
     }
@@ -2223,7 +2248,7 @@
     onNavigate,
     onOpenItem
   }) {
-    const { escapeHtml, formatCountdown, formatNumber } = utils;
+    const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
     let active3dId = "";
     let curioMode = "preview";
     let bound = false;
@@ -2261,8 +2286,17 @@
       </label>`).join("");
       return `<div class="side-panel__head"><h3>本周必做速勾</h3><span class="tag-pill tag-pill--olive">${snap.completed}/${snap.total}</span></div><div class="weekly-mini-list">${rows}</div>`;
     }
-    function render() {
+    function render(worldSnap) {
       const brief = news.getVersionBrief();
+      const officialNews = Array.isArray(worldSnap?.news) && worldSnap.news.length ? worldSnap.news : brief.highlights || [];
+      const leadNews = officialNews[0] || {
+        title: "前往 Warframe 官方新闻中心查看最新公告",
+        url: "https://www.warframe.com/news",
+        date: brief.updatedAt,
+        tag: "官方公告"
+      };
+      const leadNewsHref = safeUrl(leadNews.url) || "https://www.warframe.com/news";
+      const subNews = officialNews.slice(1, 4);
       const leadBuild = news.getPopularBuilds()[1] || news.getPopularBuilds()[0];
       const baro = market.getBaroSnapshot();
       const baroCmp = market.compareBaro(baro, { auto: true });
@@ -2272,7 +2306,17 @@
       const cycles = worldState.computeCycles();
       const buildItem = findItem(leadBuild?.frame);
       const spotlights = assets.getFeaturedItems().map((fi) => ({ fi, matched: findItem(fi.name) })).filter((x) => x.matched).slice(0, 4);
-      const hlHtml = (brief.highlights || []).map((hl) => `<div class="hero-hl"><strong>[${escapeHtml(hl.tag)}] ${escapeHtml(hl.title)}</strong><span>${escapeHtml(hl.detail)}</span></div>`).join("");
+      const hlHtml = subNews.map((item) => {
+        const href = safeUrl(item.url);
+        const inner = `
+        <div class="hero-hl__meta">
+          <span>${escapeHtml(item.tag || "官方公告")}</span>
+          <span>${escapeHtml(item.date || "")}</span>
+        </div>
+        <strong>${escapeHtml(item.title)}</strong>
+        <span class="hero-hl__more">阅读官方公告 ↗</span>`;
+        return href ? `<a class="hero-hl" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<div class="hero-hl">${inner}</div>`;
+      }).join("");
       const cyclesHtml = WORLD_ROWS.map(([key, icon, sub]) => {
         const c = cycles[key];
         const pct = Math.round((c?.progress || 0) * 100);
@@ -2319,9 +2363,12 @@
               <img class="hero-story__img" src="${escapeHtml(assets.resolveGenerated("hero-cetus-dawn"))}" alt="晨曦希图斯奥罗金高塔">
               <div class="hero-story__scrim"></div>
               <div class="hero-story__content">
-                <span class="hero-kicker">${escapeHtml(brief.version)} · 焦点速报</span>
-                <h2 class="hero-title">${escapeHtml(brief.edition)}：Tau 远征、周常收益与虚空商情全览</h2>
-                <p class="hero-summary">${escapeHtml(brief.summary)}</p>
+                <span class="hero-kicker">${escapeHtml(leadNews.tag || "官方公告")}${leadNews.date ? ` · ${escapeHtml(leadNews.date)}` : ""}</span>
+                <h2 class="hero-title"><a class="hero-title-link" href="${escapeHtml(leadNewsHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(leadNews.title)} ↗</a></h2>
+                <p class="hero-summary">
+                  <span>同步自 Warframe 官方公告频道，点击标题或下方动态直达官方原文。</span>
+                  <a class="hero-all-link" href="https://www.warframe.com/news" target="_blank" rel="noopener noreferrer">全部官方新闻 ↗</a>
+                </p>
                 <div class="hero-highlights">${hlHtml}</div>
               </div>
             </div>
@@ -2718,7 +2765,7 @@
           <img src="${escapeHtml(assets.resolveMarketIcon(r))}" alt="${escapeHtml(r.zh || r.en)}" loading="lazy" data-mkt-fb="${escapeHtml(r.zh || r.en || "Baro")}">
           <span><strong>${escapeHtml(r.zh || r.en || r.item)}</strong>${r.tradable ? ' <span class="tag-pill tag-pill--olive">可交易</span>' : ""}<div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(r.en || "")}${r.marketNote ? ` · ${escapeHtml(r.marketNote)}` : ""}</div></span>
         </div></td>
-        <td class="cell-mono">${formatNumber(r.ducats)} 币<div style="font-size:11px;color:var(--ink-muted);">${formatNumber(r.credits)} 星币</div></td>
+        <td class="cell-mono">${formatNumber(r.ducats)} 币<div style="font-size:11px;color:var(--ink-muted);">${formatNumber(r.credits)} 现金</div></td>
         <td class="cell-mono">${r.coinCost != null ? `${formatNumber(r.coinCost, 1)} p` : "—"}</td>
         <td class="cell-mono">${r.platCost != null ? `${formatNumber(r.platCost, 1)} p` : "—"}</td>
         <td class="cell-mono">${r.criticalRate != null ? formatNumber(r.criticalRate, 2) : "—"}</td>
@@ -2727,7 +2774,7 @@
       }).join("");
       slot.innerHTML = `
       <div class="table-wrap"><table class="editorial-table">
-        <thead><tr><th>奸商商品</th><th>杜卡德 / 星币</th><th>币买折算</th><th>WFM 最低卖价</th><th>临界汇率</th><th>比价结论</th></tr></thead>
+        <thead><tr><th>奸商商品</th><th>杜卡德 / 现金</th><th>币买折算</th><th>WFM 最低卖价</th><th>临界汇率</th><th>比价结论</th></tr></thead>
         <tbody>${rowsHtml || `<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:24px;">${(baro.inventory || []).length ? "无匹配奸商商品" : `虚空商人当前离港返航中，下期将抵达「${escapeHtml(localizeRelay2(baro.location))}」，届时将自动同步全部可交易商品。`}</td></tr>`}</tbody>
       </table></div>`;
       attachFallbacks(slot);
@@ -2931,7 +2978,7 @@
       <section class="paper-card starter-guide-card">
         <div class="section-rule" style="margin-bottom:8px;padding-bottom:8px">
           <div>
-            <span class="section-kicker">NEW TENNO STAR CHART GUIDE · 灰机 WIKI 国际服中文</span>
+            <span class="section-kicker">NEW TENNO STAR CHART GUIDE</span>
             <h3 style="margin:2px 0 0">萌新开图总纲：主线优先 + 必开前置 + 高生存战甲与主输出武器</h3>
           </div>
           <span class="tag-pill tag-pill--olive">点击装备可看获取与依赖</span>
@@ -3193,8 +3240,8 @@
         `).join("")}</div>` : '<p style="margin:0;font-size:12.5px;color:var(--ink-muted);">未作为其他装备的制作材料。</p>';
       const costChips = [
         item.market ? `商城 ${formatNumber(item.market)} 白金` : "",
-        item.bp ? `蓝图 ${formatNumber(item.bp)} 星币` : "",
-        item.build ? `铸造 ${formatNumber(item.build)} 星币` : "",
+        item.bp ? `蓝图 ${formatNumber(item.bp)} 现金` : "",
+        item.build ? `铸造 ${formatNumber(item.build)} 现金` : "",
         item.tradable ? "可交易" : ""
       ].filter(Boolean).map((c) => `<span class="tag-pill">${escapeHtml(c)}</span>`).join("");
       const sources = (item.src || []).map((s) => `<span class="tag-pill tag-pill--amber">${escapeHtml(s)}</span>`).join("");

@@ -52,10 +52,10 @@ export function createHeaderTickerView({
   onNavigate,
   onRefresh,
 }) {
-  const { escapeHtml, formatCountdown, formatNumber } = utils;
+  const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
   let activeChannel = 'frontpage';
   let refreshing = false;
-  let lastSources = {};
+  let officialNews = [];
 
   function renderMrInner() {
     const stats = mastery.getStats();
@@ -95,6 +95,12 @@ export function createHeaderTickerView({
       ? `金垃圾参考 ${escapeHtml(formatNumber(goldTier.refPrice, 2))}p${rate ? ` (${escapeHtml(formatNumber(rate, 2))} 币/p)` : ''}`
       : '金垃圾行情待同步';
 
+    const topNews = officialNews[0];
+    const topNewsHref = safeUrl(topNews?.url);
+    const newsChip = topNews && topNewsHref
+      ? `<a class="ticker-chip ticker-link" href="${escapeHtml(topNewsHref)}" target="_blank" rel="noopener noreferrer"><strong>官方公告</strong> <span>${escapeHtml(topNews.title)} ↗</span></a>`
+      : '';
+
     return `
       <div class="ticker-group">
         ${cycleHtml}
@@ -105,8 +111,7 @@ export function createHeaderTickerView({
         </span>
         <span class="ticker-sep" aria-hidden="true">·</span>
         <span class="ticker-chip"><strong>${goldLabel}</strong></span>
-        <span class="ticker-sep" aria-hidden="true">·</span>
-        <span class="ticker-chip"><strong>开图提醒</strong> <span>主线优先，提前备好航道星舰与虚空锐将</span></span>
+        ${newsChip ? `<span class="ticker-sep" aria-hidden="true">·</span>${newsChip}` : ''}
         <span class="ticker-sep" aria-hidden="true">·</span>
       </div>
     `;
@@ -128,8 +133,6 @@ export function createHeaderTickerView({
   }
 
   function renderMasthead() {
-    const today = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(new Date());
-    const modeLabel = lastSources.junk === 'api' || lastSources.worldstate === 'api' ? '在线实时模式' : '离线快照 · 确定性时钟';
     const markUrl = assets.resolveIcon('solrelay-mark');
 
     const tabsHtml = CHANNELS.map((ch) => `
@@ -140,10 +143,6 @@ export function createHeaderTickerView({
     `).join('');
 
     mastheadEl.innerHTML = `
-      <div class="masthead-topline">
-        <span>SOLRELAY 始源日报 · ${escapeHtml(today)} · ${escapeHtml(modeLabel)}</span>
-        <span class="masthead-topline-note">国际服简体中文 · 对齐灰机 Wiki 译名</span>
-      </div>
       <div class="masthead-main">
         <button type="button" class="brand-lockup" data-channel="frontpage" aria-label="返回今日头版">
           <img class="brand-mark" src="${escapeHtml(markUrl)}" alt="暖阳中继站徽标" width="42" height="42">
@@ -178,7 +177,9 @@ export function createHeaderTickerView({
   });
 
   function render(snapshot) {
-    if (snapshot?.sources) lastSources = snapshot.sources;
+    if (Array.isArray(snapshot?.worldState?.news)) {
+      officialNews = snapshot.worldState.news;
+    }
     renderTicker();
     renderMasthead();
   }

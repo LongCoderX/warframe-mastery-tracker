@@ -39,7 +39,7 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, a
       <section class="paper-card starter-guide-card">
         <div class="section-rule" style="margin-bottom:8px;padding-bottom:8px">
           <div>
-            <span class="section-kicker">NEW TENNO STAR CHART GUIDE · 灰机 WIKI 国际服中文</span>
+            <span class="section-kicker">NEW TENNO STAR CHART GUIDE</span>
             <h3 style="margin:2px 0 0">萌新开图总纲：主线优先 + 必开前置 + 高生存战甲与主输出武器</h3>
           </div>
           <span class="tag-pill tag-pill--olive">点击装备可看获取与依赖</span>

@@ -53,8 +53,8 @@ export function createDetailDrawerView({ rootEl, mastery, assets, utils, onMaste
 
     const costChips = [
       item.market ? `商城 ${formatNumber(item.market)} 白金` : '',
-      item.bp ? `蓝图 ${formatNumber(item.bp)} 星币` : '',
-      item.build ? `铸造 ${formatNumber(item.build)} 星币` : '',
+      item.bp ? `蓝图 ${formatNumber(item.bp)} 现金` : '',
+      item.build ? `铸造 ${formatNumber(item.build)} 现金` : '',
       item.tradable ? '可交易' : '',
     ].filter(Boolean).map((c) => `<span class="tag-pill">${escapeHtml(c)}</span>`).join('');
 

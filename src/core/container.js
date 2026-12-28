@@ -108,7 +108,14 @@ export async function createAppContainer(options = {}) {
   }
 
   const cachedWorld = storage.get('worldState.last', null);
-  const initialWorld = await worldState.getSnapshot(cachedWorld || null);
+  const embeddedNews = Array.isArray(embedded?.news?.items) ? embedded.news.items : [];
+  const seededWorld = cachedWorld
+    ? {
+        ...cachedWorld,
+        news: Array.isArray(cachedWorld.news) && cachedWorld.news.length ? cachedWorld.news : embeddedNews,
+      }
+    : (embeddedNews.length ? { news: embeddedNews } : null);
+  const initialWorld = await worldState.getSnapshot(seededWorld);
 
   async function refreshAll({ force = false } = {}) {
     const refreshed = await repo.refreshAll({ force });
@@ -120,8 +127,19 @@ export async function createAppContainer(options = {}) {
       bounties.ingestSnapshot(refreshed.bounties);
       bounties.triggerNotifications(refreshed.bounties);
     }
-    if (refreshed.worldState) storage.set('worldState.last', refreshed.worldState);
-    const world = await worldState.getSnapshot(refreshed.worldState);
+    const fallbackNews = Array.isArray(refreshed.officialNews?.items)
+      ? refreshed.officialNews.items
+      : embeddedNews;
+    const mergedRemoteWorld = refreshed.worldState
+      ? {
+          ...refreshed.worldState,
+          news: Array.isArray(refreshed.worldState.news) && refreshed.worldState.news.length
+            ? refreshed.worldState.news
+            : fallbackNews,
+        }
+      : (fallbackNews.length ? { news: fallbackNews } : null);
+    if (mergedRemoteWorld) storage.set('worldState.last', mergedRemoteWorld);
+    const world = await worldState.getSnapshot(mergedRemoteWorld);
     const snapshot = {
       data: refreshed.data,
       junk: refreshed.junk || market.getJunkSnapshot(),
@@ -149,7 +167,7 @@ export async function createAppContainer(options = {}) {
   const isFile = win?.location?.protocol === 'file:';
   const nowMs = clock();
   const needsRevalidate = !isFile && (
-    !junk || !baro || !bountySnap || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs)
+    !junk || !baro || !bountySnap || !(initialWorld?.news?.length) || !isFreshSnapshot(junk, nowMs) || !isFreshSnapshot(baro, nowMs) || !isFreshSnapshot(bountySnap, nowMs)
   );
   if (needsRevalidate) {
     Promise.resolve().then(() => refreshAll({ force: false }).catch(() => {}));

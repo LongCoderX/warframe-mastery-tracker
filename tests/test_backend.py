@@ -173,6 +173,46 @@ class WorldStateServiceTests(unittest.TestCase):
         self.assertEqual(result["fissures"]["count"], 1)
         self.assertEqual(result["cycles"]["cetus"]["state"], "night")
 
+    def test_official_chinese_news_extraction_and_sanitization(self) -> None:
+        now = dt.datetime(2026, 12, 28, 0, 0, 0, tzinfo=dt.timezone.utc).timestamp()
+        remote = {
+            "Events": [
+                {
+                    "_id": {"$oid": "skip-lotus"},
+                    "Messages": [{"LanguageCode": "zh", "Message": "/Lotus/Language/JoinDiscord"}],
+                    "Prop": "https://discord.com/invite/playwarframe",
+                },
+                {
+                    "_id": {"$oid": "news-old"},
+                    "Date": {"$date": {"$numberLong": "1796960220000"}},
+                    "Messages": [{"LanguageCode": "zh", "Message": "立即观看 – 《Warframe：Tau 赞誉预告片》"}],
+                    "Prop": "https://www.youtube.com/watch?v=wqIZvGwcezw?utm_medium=in-game&utm_source=in-game",
+                },
+                {
+                    "_id": {"$oid": "news-new"},
+                    "Date": {"$date": {"$numberLong": "1797940800000"}},
+                    "Messages": [
+                        {"LanguageCode": "en", "Message": "Prime Resurgence New Year"},
+                        {"LanguageCode": "zh", "Message": "Prime 重生新年活动即将上线"},
+                    ],
+                    "Prop": "http://www.warframe.com/en/news/prime-resurgence?utm_campaign=test",
+                },
+            ],
+        }
+        config = AppConfig.from_root()
+        cache = Mock()
+        cache.get_or_fetch.return_value = (remote, now, False)
+        service = WorldStateService(Mock(), cache, Mock(), Mock(), config, clock=lambda: now)
+
+        result = service.get_data()
+        news = result["news"]
+        self.assertEqual(len(news), 2)
+        self.assertEqual(news[0]["title"], "Prime 重生新年活动即将上线")
+        self.assertEqual(news[0]["url"], "https://www.warframe.com/en/news/prime-resurgence")
+        self.assertEqual(news[0]["tag"], "Prime")
+        self.assertEqual(news[1]["url"], "https://www.youtube.com/watch?v=wqIZvGwcezw")
+        self.assertEqual(news[1]["tag"], "官方影音")
+
 
 class HttpHandlerSecurityTests(unittest.TestCase):
     def test_hidden_sensitive_paths_are_blocked(self) -> None:

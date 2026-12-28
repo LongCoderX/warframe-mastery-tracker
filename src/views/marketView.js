@@ -91,7 +91,7 @@ export function createMarketView({ rootEl, market, assets, utils, onRefresh }) {
           <img src="${escapeHtml(assets.resolveMarketIcon(r))}" alt="${escapeHtml(r.zh || r.en)}" loading="lazy" data-mkt-fb="${escapeHtml(r.zh || r.en || 'Baro')}">
           <span><strong>${escapeHtml(r.zh || r.en || r.item)}</strong>${r.tradable ? ' <span class="tag-pill tag-pill--olive">可交易</span>' : ''}<div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(r.en || '')}${r.marketNote ? ` · ${escapeHtml(r.marketNote)}` : ''}</div></span>
         </div></td>
-        <td class="cell-mono">${formatNumber(r.ducats)} 币<div style="font-size:11px;color:var(--ink-muted);">${formatNumber(r.credits)} 星币</div></td>
+        <td class="cell-mono">${formatNumber(r.ducats)} 币<div style="font-size:11px;color:var(--ink-muted);">${formatNumber(r.credits)} 现金</div></td>
         <td class="cell-mono">${r.coinCost != null ? `${formatNumber(r.coinCost, 1)} p` : '—'}</td>
         <td class="cell-mono">${r.platCost != null ? `${formatNumber(r.platCost, 1)} p` : '—'}</td>
         <td class="cell-mono">${r.criticalRate != null ? formatNumber(r.criticalRate, 2) : '—'}</td>
@@ -100,7 +100,7 @@ export function createMarketView({ rootEl, market, assets, utils, onRefresh }) {
     }).join('');
     slot.innerHTML = `
       <div class="table-wrap"><table class="editorial-table">
-        <thead><tr><th>奸商商品</th><th>杜卡德 / 星币</th><th>币买折算</th><th>WFM 最低卖价</th><th>临界汇率</th><th>比价结论</th></tr></thead>
+        <thead><tr><th>奸商商品</th><th>杜卡德 / 现金</th><th>币买折算</th><th>WFM 最低卖价</th><th>临界汇率</th><th>比价结论</th></tr></thead>
         <tbody>${rowsHtml || `<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:24px;">${(baro.inventory || []).length ? '无匹配奸商商品' : `虚空商人当前离港返航中，下期将抵达「${escapeHtml(localizeRelay(baro.location))}」，届时将自动同步全部可交易商品。`}</td></tr>`}</tbody>
       </table></div>`;
     attachFallbacks(slot);

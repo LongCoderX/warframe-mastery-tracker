@@ -105,6 +105,7 @@ export class WorldStateService {
       archonHunt: remote?.archonHunt || null,
       fissures: remote?.fissures || { count: 0, active: [], available: false },
       voidTrader: remote?.voidTrader || null,
+      news: Array.isArray(remote?.news) ? remote.news : [],
       notices,
     };
   }
