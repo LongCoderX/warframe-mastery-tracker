@@ -1,3 +1,5 @@
+import { createWeaponDepGraphView } from './weaponDepGraphView.js';
+
 const STATUS_OPTS = [
   ['all', '全部状态'],
   ['notMastered', '未精通'],
@@ -6,7 +8,8 @@ const STATUS_OPTS = [
   ['needsDependency', '缺依赖'],
 ];
 const SORT_OPTS = [
-  ['name', '按名称'],
+  ['ingame', '游戏内顺序 (A→Z)'],
+  ['name', '按中文拼音'],
   ['mr', '按段位 MR'],
   ['points', '按精通经验'],
   ['state', '按完成态'],
@@ -15,10 +18,15 @@ const SORT_OPTS = [
 const STATE_LABELS = ['未做', '已造', '已精通'];
 const PAGE_SIZE = 60;
 
-export function createArsenalView({ rootEl, mastery, assets, utils, onMasteryChange, onOpenItem }) {
+export function createArsenalView({ rootEl, mastery, weaponGraph, assets, utils, onMasteryChange, onOpenItem }) {
   const { escapeHtml, formatNumber, debounce } = utils;
-  const state = { group: 'all', status: 'all', search: '', sort: 'name', order: 'asc', limit: PAGE_SIZE };
+  const state = { subtab: 'list', group: 'all', status: 'all', search: '', sort: 'ingame', order: 'asc', limit: PAGE_SIZE };
+  const depGraphView = createWeaponDepGraphView({ mastery, weaponGraph, utils, onOpenItem });
   let bound = false;
+
+  const setSubtab = (tab) => {
+    if (tab === 'list' || tab === 'tree') state.subtab = tab;
+  };
 
   function renderGroupTabs() {
     const gStats = mastery.getGroupStats();
@@ -34,6 +42,9 @@ export function createArsenalView({ rootEl, mastery, assets, utils, onMasteryCha
   function renderItemCard(item) {
     const st = mastery.getState(item.id);
     const missing = mastery.getMissingDependencies(item.id).length;
+    const matNeed = mastery.getUsedFor(item.id)
+      .filter((entry) => entry.state < 2)
+      .reduce((sum, entry) => sum + (entry.count || 1), 0);
     return `
       <article class="item-card state-${st}">
         <button type="button" class="item-card__body" data-open-item="${escapeHtml(item.id)}">
@@ -46,6 +57,7 @@ export function createArsenalView({ rootEl, mastery, assets, utils, onMasteryCha
               <span class="tag-pill">MR ${formatNumber(item.mr || 0)}</span>
               <span class="tag-pill">${formatNumber(item.points || 0)} 经验</span>
               ${missing ? `<span class="tag-pill tag-pill--terracotta">缺 ${missing} 依赖</span>` : ''}
+              ${matNeed ? `<span class="tag-pill tag-pill--amber" title="用于制作尚未精通的装备，切勿误卖">作材料 ×${matNeed}</span>` : ''}
             </span>
           </span>
         </button>
@@ -53,18 +65,26 @@ export function createArsenalView({ rootEl, mastery, assets, utils, onMasteryCha
       </article>`;
   }
 
+  function updateHeaderStats() {
+    const statsEl = rootEl.querySelector('#arsenal-header-stats');
+    if (!statsEl) return;
+    const s = mastery.getStats();
+    statsEl.innerHTML = `<span class="tag-pill tag-pill--olive">已精通 ${formatNumber(s.mastered)}</span>`
+      + `<span class="tag-pill tag-pill--amber">已造 ${formatNumber(s.built)}</span>`
+      + `<span class="tag-pill">${escapeHtml(s.mrLabel)} · 距下段还需 ${formatNumber(s.nextMrRemaining)}</span>`;
+  }
+
   function renderResults() {
+    updateHeaderStats();
+    if (state.subtab === 'tree') {
+      const treeHost = rootEl.querySelector('#arsenal-tree-host');
+      if (treeHost) depGraphView.render(treeHost);
+      return;
+    }
     const box = rootEl.querySelector('#arsenal-results');
     if (!box) return;
     const groupsEl = rootEl.querySelector('#arsenal-groups');
     if (groupsEl) groupsEl.innerHTML = renderGroupTabs();
-    const statsEl = rootEl.querySelector('#arsenal-header-stats');
-    if (statsEl) {
-      const s = mastery.getStats();
-      statsEl.innerHTML = `<span class="tag-pill tag-pill--olive">已精通 ${formatNumber(s.mastered)}</span>`
-        + `<span class="tag-pill tag-pill--amber">已造 ${formatNumber(s.built)}</span>`
-        + `<span class="tag-pill">${escapeHtml(s.mrLabel)} · 距下段还需 ${formatNumber(s.nextMrRemaining)}</span>`;
-    }
 
     const rows = mastery.query(state);
     const visible = rows.slice(0, state.limit);
@@ -91,25 +111,37 @@ export function createArsenalView({ rootEl, mastery, assets, utils, onMasteryCha
 
   function render() {
     const stats = mastery.getStats();
+    const isTree = state.subtab === 'tree';
     rootEl.innerHTML = `
       <section data-view="arsenal">
         <div class="section-rule">
-          <div><span class="section-kicker">ARSENAL &amp; MASTERY CODEX</span><h2>天诺军械库图鉴 · ${formatNumber(stats.total)} 件装备档案</h2></div>
-          <div class="pill-group" id="arsenal-header-stats"></div>
-        </div>
-        <div id="arsenal-groups" class="group-tabs"></div>
-        <div class="filter-strip">
-          <input type="search" class="search-input" id="arsenal-search" value="${escapeHtml(state.search)}" placeholder="搜索中英文装备名、武器类型（如 战甲、步枪、Prime）…">
-          <div class="pill-group" id="arsenal-status-pills">
-            ${STATUS_OPTS.map(([id, lbl]) => `<button type="button" class="filter-pill${state.status === id ? ' is-active' : ''}" data-status="${id}">${escapeHtml(lbl)}</button>`).join('')}
+          <div>
+            <span class="section-kicker">ARSENAL &amp; MASTERY CODEX</span>
+            <h2>天诺军械库图鉴 · ${formatNumber(stats.total)} 件装备档案</h2>
           </div>
-          <select class="select-input" id="arsenal-sort" aria-label="排序字段">
-            ${SORT_OPTS.map(([id, lbl]) => `<option value="${id}" ${state.sort === id ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
-          </select>
-          <button type="button" class="btn btn-sm" id="arsenal-order" data-toggle-order>${state.order === 'asc' ? '升序 ↑' : '降序 ↓'}</button>
+          <div class="arsenal-head-right">
+            <div class="arsenal-subtabs" role="tablist" aria-label="军械库视图切换">
+              <button type="button" role="tab" aria-selected="${!isTree}" class="arsenal-subtabs__btn${!isTree ? ' is-active' : ''}" data-arsenal-subtab="list">装备清单</button>
+              <button type="button" role="tab" aria-selected="${isTree}" class="arsenal-subtabs__btn${isTree ? ' is-active' : ''}" data-arsenal-subtab="tree">武器依赖图</button>
+            </div>
+            <div class="pill-group" id="arsenal-header-stats"></div>
+          </div>
         </div>
-        <p id="arsenal-summary" style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);"></p>
-        <div id="arsenal-results"></div>
+        ${isTree ? '<div id="arsenal-tree-host"></div>' : `
+          <div id="arsenal-groups" class="group-tabs"></div>
+          <div class="filter-strip">
+            <input type="search" class="search-input" id="arsenal-search" value="${escapeHtml(state.search)}" placeholder="搜索中英文装备名、武器类型（如 战甲、步枪、Prime）…">
+            <div class="pill-group" id="arsenal-status-pills">
+              ${STATUS_OPTS.map(([id, lbl]) => `<button type="button" class="filter-pill${state.status === id ? ' is-active' : ''}" data-status="${id}">${escapeHtml(lbl)}</button>`).join('')}
+            </div>
+            <select class="select-input" id="arsenal-sort" aria-label="排序字段">
+              ${SORT_OPTS.map(([id, lbl]) => `<option value="${id}" ${state.sort === id ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-sm" id="arsenal-order" data-toggle-order>${state.order === 'asc' ? '升序 ↑' : '降序 ↓'}</button>
+          </div>
+          <p id="arsenal-summary" style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);"></p>
+          <div id="arsenal-results"></div>
+        `}
       </section>`;
     renderResults();
 
@@ -119,6 +151,16 @@ export function createArsenalView({ rootEl, mastery, assets, utils, onMasteryCha
     rootEl.addEventListener('change', (e) => { if (e.target.id === 'arsenal-sort') { state.sort = e.target.value; renderResults(); } });
     rootEl.addEventListener('click', (e) => {
       if (!rootEl.querySelector('[data-view="arsenal"]')) return;
+      const subtabBtn = e.target.closest('[data-arsenal-subtab]');
+      if (subtabBtn) {
+        const nextTab = subtabBtn.dataset.arsenalSubtab;
+        if (nextTab !== state.subtab) {
+          setSubtab(nextTab);
+          render();
+        }
+        return;
+      }
+      if (state.subtab === 'tree') return;
       const g = e.target.closest('[data-group]');
       if (g) { state.group = g.dataset.group; state.limit = PAGE_SIZE; renderResults(); return; }
       const st = e.target.closest('[data-status]');
@@ -145,5 +187,5 @@ export function createArsenalView({ rootEl, mastery, assets, utils, onMasteryCha
     });
   }
 
-  return { render };
+  return { render, setSubtab };
 }

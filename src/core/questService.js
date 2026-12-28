@@ -98,6 +98,26 @@ export class QuestService {
     return { ok: true, removed };
   }
 
+  completeAllMainQuests() {
+    const ordered = [];
+    for (const quest of this.quests) {
+      if (quest.cat === 'main' && !this.completed.has(quest.id)) {
+        this._collectPrerequisites(quest.id, ordered, new Set());
+      }
+    }
+    const unique = [];
+    const seen = new Set();
+    for (const questId of ordered) {
+      if (!seen.has(questId) && !this.completed.has(questId)) {
+        seen.add(questId);
+        unique.push(questId);
+        this.completed.add(questId);
+      }
+    }
+    if (unique.length) this._save();
+    return { ok: true, completed: unique };
+  }
+
   nextMainQuest() {
     return this.quests.find((quest) => quest.cat === 'main' && this.getStatus(quest.id) === 'ready') || null;
   }

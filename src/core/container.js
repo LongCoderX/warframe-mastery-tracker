@@ -9,6 +9,8 @@ import { WeeklyService } from './weeklyService.js';
 import { NewsGuideService } from './newsGuideService.js';
 import { AssetResolver } from './assetResolver.js';
 import { BountyWatchService } from './bountyWatchService.js';
+import { PlayerProfileService } from './playerProfileService.js';
+import { WeaponGraphService } from './weaponGraphService.js';
 
 const FRESH_TTL_MS = 5 * 60 * 1000;
 
@@ -80,6 +82,8 @@ export async function createAppContainer(options = {}) {
   const weekly = new WeeklyService({ storage, clock });
   const news = new NewsGuideService();
   const bounties = new BountyWatchService({ storage, win, clock });
+  const profile = new PlayerProfileService({ storage });
+  const weaponGraph = new WeaponGraphService({ mastery });
   const assets = new AssetResolver({
     basePath,
     manifest: assetConfig.manifest,
@@ -186,6 +190,8 @@ export async function createAppContainer(options = {}) {
     weekly,
     news,
     bounties,
+    profile,
+    weaponGraph,
     assets,
     initialSnapshot,
     refreshAll,

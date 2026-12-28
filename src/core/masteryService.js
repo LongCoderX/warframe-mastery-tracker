@@ -2,6 +2,14 @@ const STORAGE_KEY = 'masteryProgress';
 const VALID_STATES = new Set([0, 1, 2]);
 const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+function compareEnAscii(left, right) {
+  const a = String(left.en || left.name || '').toLowerCase();
+  const b = String(right.en || right.name || '').toLowerCase();
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 function compareValues(left, right, key) {
   if (key === 'name') return String(left.name || '').localeCompare(String(right.name || ''), 'zh-CN');
   return Number(left[key] || 0) - Number(right[key] || 0);
@@ -18,6 +26,7 @@ export class MasteryService {
     this.items = Array.isArray(items) ? items : [];
     this.groups = Array.isArray(groups) ? groups : [];
     this.byId = new Map(this.items.map((item) => [item.id, item]));
+    this.groupOrder = new Map(this.groups.map((group, index) => [group.k, index]));
     if (this.states) this._prune();
   }
 
@@ -114,7 +123,7 @@ export class MasteryService {
       .map(([dependencyId, count]) => ({ id: dependencyId, count, item: this.byId.get(dependencyId) || null }));
   }
 
-  query({ group = 'all', status = 'all', search = '', sort = 'name', order = 'asc' } = {}) {
+  query({ group = 'all', status = 'all', search = '', sort = 'ingame', order = 'asc' } = {}) {
     const needle = String(search || '').trim().toLowerCase();
     const rows = this.items.filter((item) => {
       const state = this.getState(item.id);
@@ -131,6 +140,15 @@ export class MasteryService {
     });
     const direction = order === 'desc' ? -1 : 1;
     return rows.sort((left, right) => {
+      if (sort === 'ingame') {
+        if (group === 'all') {
+          const leftGroup = this.groupOrder?.get(left.group) ?? 999;
+          const rightGroup = this.groupOrder?.get(right.group) ?? 999;
+          if (leftGroup !== rightGroup) return (leftGroup - rightGroup) * direction;
+        }
+        return compareEnAscii(left, right) * direction
+          || String(left.name || '').localeCompare(String(right.name || ''), 'zh-CN');
+      }
       let result;
       if (sort === 'state') result = this.getState(left.id) - this.getState(right.id);
       else if (sort === 'dependencies') result = (left.deps?.length || 0) - (right.deps?.length || 0);

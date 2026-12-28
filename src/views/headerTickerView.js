@@ -47,11 +47,13 @@ export function createHeaderTickerView({
   worldState,
   mastery,
   market,
+  profile,
   assets,
   utils,
   onNavigate,
   onRefresh,
   onOpenArticle,
+  onProfileChange,
 }) {
   const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
   let activeChannel = 'frontpage';
@@ -134,6 +136,7 @@ export function createHeaderTickerView({
 
   function renderMasthead() {
     const markUrl = assets.resolveIcon('solrelay-mark');
+    const mode = profile?.getMode?.() || 'newbie';
 
     const tabsHtml = CHANNELS.map((ch) => `
       <button type="button" class="channel-tab${ch.id === activeChannel ? ' is-active' : ''}"
@@ -153,6 +156,10 @@ export function createHeaderTickerView({
         </button>
         <nav class="channel-nav" aria-label="频道导航">${tabsHtml}</nav>
         <div class="masthead-right">
+          <div class="profile-switch" role="group" aria-label="仓鼠模式切换">
+            <button type="button" class="profile-switch__btn${mode === 'newbie' ? ' is-active' : ''}" data-profile-mode="newbie" aria-pressed="${mode === 'newbie' ? 'true' : 'false'}" title="显示萌新开图主线与配装引导">新仓鼠</button>
+            <button type="button" class="profile-switch__btn${mode === 'veteran' ? ' is-active' : ''}" data-profile-mode="veteran" aria-pressed="${mode === 'veteran' ? 'true' : 'false'}" title="隐藏萌新开图引导，聚焦终局工具">老仓鼠</button>
+          </div>
           <button type="button" class="btn btn-sm masthead-sync" data-action="refresh" ${refreshing ? 'disabled' : ''} title="手动刷新行情、赏金与世界状态">
             ${refreshing ? '同步中…' : '同步实况'}
           </button>
@@ -170,6 +177,19 @@ export function createHeaderTickerView({
   });
 
   mastheadEl.addEventListener('click', (event) => {
+    const modeBtn = event.target.closest('[data-profile-mode]');
+    if (modeBtn && profile) {
+      const nextMode = modeBtn.dataset.profileMode;
+      if (nextMode !== profile.getMode() && profile.setMode(nextMode)) {
+        mastheadEl.querySelectorAll('[data-profile-mode]').forEach((btn) => {
+          const active = btn.dataset.profileMode === nextMode;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        onProfileChange?.(nextMode);
+      }
+      return;
+    }
     const refreshBtn = event.target.closest('[data-action="refresh"]');
     if (refreshBtn) {
       onRefresh?.();

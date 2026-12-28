@@ -64,11 +64,13 @@ async function bootstrap() {
     worldState: container.worldState,
     mastery: container.mastery,
     market: container.market,
+    profile: container.profile,
     assets: container.assets,
     utils: container.utils,
     onNavigate: (channel, opts) => navigate(channel, opts),
     onRefresh: () => handleRefresh(),
     onOpenArticle: openArticle,
+    onProfileChange: () => renderActiveChannel(),
   });
 
   const frontpageView = createFrontpageView({
@@ -79,6 +81,7 @@ async function bootstrap() {
     quests: container.quests,
     weekly: container.weekly,
     news: container.news,
+    profile: container.profile,
     assets: container.assets,
     utils: container.utils,
     onNavigate: (channel, opts) => navigate(channel, opts),
@@ -89,6 +92,7 @@ async function bootstrap() {
   const arsenalView = createArsenalView({
     rootEl: viewRoot,
     mastery: container.mastery,
+    weaponGraph: container.weaponGraph,
     assets: container.assets,
     utils: container.utils,
     onMasteryChange: () => headerView.updateMrCapsule(),
@@ -109,6 +113,7 @@ async function bootstrap() {
     quests: container.quests,
     weekly: container.weekly,
     news: container.news,
+    profile: container.profile,
     assets: container.assets,
     utils: container.utils,
     onOpenItem: (itemId) => drawerView.open(itemId),
@@ -142,6 +147,7 @@ async function bootstrap() {
     drawerView.close();
     activeChannel = channel;
     if (channel === 'market' && opts.subtab) marketView.setSubtab(opts.subtab);
+    if (channel === 'arsenal' && opts.subtab) arsenalView.setSubtab(opts.subtab);
     if (window.location.hash !== `#${channel}`) {
       history.replaceState(null, '', `#${channel}`);
     }

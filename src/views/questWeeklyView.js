@@ -1,10 +1,11 @@
 const QUEST_STATUSES = [['all', '全部'], ['ready', '可进行'], ['done', '已完成'], ['blocked', '未解锁']];
 const TIP_CATS = ['all', 'MOD 基石', '阿耶精华', '遗物', '交易'];
 
-export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, assets, utils, onOpenItem }) {
+export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, profile, assets, utils, onOpenItem }) {
   const { escapeHtml, safeUrl, debounce } = utils;
   const qState = { arc: 'all', status: 'all', search: '' };
   const wState = { tipCat: 'all' };
+  let showStarterRef = false;
   let bound = false;
 
   const findItem = (enName) => {
@@ -91,21 +92,36 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, a
         + `<span class="tag-pill tag-pill--amber">可进行 ${stats.ready}</span><span class="tag-pill">未解锁 ${stats.blocked}</span>`;
     }
     const next = quests.nextMainQuest();
+    const isVeteran = Boolean(profile?.isVeteran?.());
+    const hideGuides = isVeteran || !next;
     const nextEl = rootEl.querySelector('#quest-next-slot');
     if (nextEl) {
-      const wikiHref = safeUrl(next?.wikiZh || next?.wiki);
-      nextEl.innerHTML = next ? `
-        <div class="next-quest-box">
-          <div>
-            <span class="tag-pill tag-pill--terracotta">下一推荐主线</span>
-            <h3 style="margin:6px 0 4px;font-family:var(--font-serif);font-size:19px;">${escapeHtml(next.name)} <small style="font-weight:400;color:var(--ink-muted);">${escapeHtml(next.en || '')}</small></h3>
-            <p style="margin:0;font-size:13px;color:var(--ink-soft);">${escapeHtml(next.desc || '')}</p>
-          </div>
-          <div class="pill-group">
-            <button type="button" class="btn btn-primary" data-quest-toggle="${escapeHtml(next.id)}" data-quest-done="0">完成此主线</button>
-            ${wikiHref ? `<a class="btn" href="${escapeHtml(wikiHref)}" target="_blank" rel="noopener noreferrer">中文 Wiki ↗</a>` : ''}
-          </div>
-        </div>` : '<div class="next-quest-box"><strong>恭喜天诺！当前全部主线系列任务已解锁完成。</strong></div>';
+      if (hideGuides) {
+        nextEl.innerHTML = `
+          <div class="quest-veteran-strip">
+            <span>当前为老仓鼠模式（或主线已推进至最新），已自动隐藏开图引导。</span>
+            <button type="button" class="btn btn-sm" data-toggle-starter-ref>${showStarterRef ? '隐藏开图参考' : '显示开图参考'}</button>
+          </div>`;
+      } else {
+        const wikiHref = safeUrl(next?.wikiZh || next?.wiki);
+        nextEl.innerHTML = `
+          <div class="next-quest-box">
+            <div>
+              <span class="tag-pill tag-pill--terracotta">下一推荐主线</span>
+              <h3 style="margin:6px 0 4px;font-family:var(--font-serif);font-size:19px;">${escapeHtml(next.name)} <small style="font-weight:400;color:var(--ink-muted);">${escapeHtml(next.en || '')}</small></h3>
+              <p style="margin:0;font-size:13px;color:var(--ink-soft);">${escapeHtml(next.desc || '')}</p>
+            </div>
+            <div class="pill-group">
+              <button type="button" class="btn btn-primary" data-quest-toggle="${escapeHtml(next.id)}" data-quest-done="0">完成此主线</button>
+              <button type="button" class="btn" data-complete-all-main>主线已全部做完</button>
+              ${wikiHref ? `<a class="btn" href="${escapeHtml(wikiHref)}" target="_blank" rel="noopener noreferrer">中文 Wiki ↗</a>` : ''}
+            </div>
+          </div>`;
+      }
+    }
+    const starterEl = rootEl.querySelector('#quest-starter-slot');
+    if (starterEl) {
+      starterEl.innerHTML = (!hideGuides || showStarterRef) ? renderStarterGuidePanel() : '';
     }
     const rows = quests.list(qState);
     listEl.innerHTML = rows.length
@@ -124,7 +140,7 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, a
           <div class="pill-group" id="quest-stats-slot"></div>
         </div>
         <div id="quest-next-slot"></div>
-        ${renderStarterGuidePanel()}
+        <div id="quest-starter-slot"></div>
         <div class="filter-strip">
           <input type="search" class="search-input" id="quest-search" value="${escapeHtml(qState.search)}" placeholder="搜索任务名或剧情关键词…">
           <div class="pill-group">${QUEST_STATUSES.map(([id, l]) => `<button type="button" class="filter-pill${qState.status === id ? ' is-active' : ''}" data-quest-status="${id}">${escapeHtml(l)}</button>`).join('')}</div>
@@ -203,6 +219,17 @@ export function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, a
       if (arc) { qState.arc = arc.dataset.questArc; renderQuests(); return; }
       const st = e.target.closest('[data-quest-status]');
       if (st) { qState.status = st.dataset.questStatus; renderQuests(); return; }
+      if (e.target.closest('[data-toggle-starter-ref]')) {
+        showStarterRef = !showStarterRef;
+        renderQuestList();
+        return;
+      }
+      if (e.target.closest('[data-complete-all-main]')) {
+        quests.completeAllMainQuests();
+        showStarterRef = false;
+        renderQuestList();
+        return;
+      }
       const qBtn = e.target.closest('[data-quest-toggle]');
       if (qBtn) {
         if (qBtn.dataset.questDone === '1') quests.uncomplete(qBtn.dataset.questToggle);

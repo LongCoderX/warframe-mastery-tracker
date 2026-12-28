@@ -500,6 +500,15 @@
   var STORAGE_KEY = "masteryProgress";
   var VALID_STATES = new Set([0, 1, 2]);
   var BLOCKED_KEYS2 = new Set(["__proto__", "constructor", "prototype"]);
+  function compareEnAscii(left, right) {
+    const a = String(left.en || left.name || "").toLowerCase();
+    const b = String(right.en || right.name || "").toLowerCase();
+    if (a < b)
+      return -1;
+    if (a > b)
+      return 1;
+    return 0;
+  }
   function compareValues(left, right, key) {
     if (key === "name")
       return String(left.name || "").localeCompare(String(right.name || ""), "zh-CN");
@@ -516,6 +525,7 @@
       this.items = Array.isArray(items) ? items : [];
       this.groups = Array.isArray(groups) ? groups : [];
       this.byId = new Map(this.items.map((item) => [item.id, item]));
+      this.groupOrder = new Map(this.groups.map((group, index) => [group.k, index]));
       if (this.states)
         this._prune();
     }
@@ -611,7 +621,7 @@
         return [];
       return (item.deps || []).filter(([dependencyId]) => this.getState(dependencyId) < 1).map(([dependencyId, count]) => ({ id: dependencyId, count, item: this.byId.get(dependencyId) || null }));
     }
-    query({ group = "all", status = "all", search = "", sort = "name", order = "asc" } = {}) {
+    query({ group = "all", status = "all", search = "", sort = "ingame", order = "asc" } = {}) {
       const needle = String(search || "").trim().toLowerCase();
       const rows = this.items.filter((item) => {
         const state = this.getState(item.id);
@@ -635,6 +645,15 @@
       });
       const direction = order === "desc" ? -1 : 1;
       return rows.sort((left, right) => {
+        if (sort === "ingame") {
+          if (group === "all") {
+            const leftGroup = this.groupOrder?.get(left.group) ?? 999;
+            const rightGroup = this.groupOrder?.get(right.group) ?? 999;
+            if (leftGroup !== rightGroup)
+              return (leftGroup - rightGroup) * direction;
+          }
+          return compareEnAscii(left, right) * direction || String(left.name || "").localeCompare(String(right.name || ""), "zh-CN");
+        }
         let result;
         if (sort === "state")
           result = this.getState(left.id) - this.getState(right.id);
@@ -933,6 +952,26 @@
       remove(id);
       this._save();
       return { ok: true, removed };
+    }
+    completeAllMainQuests() {
+      const ordered = [];
+      for (const quest of this.quests) {
+        if (quest.cat === "main" && !this.completed.has(quest.id)) {
+          this._collectPrerequisites(quest.id, ordered, new Set);
+        }
+      }
+      const unique = [];
+      const seen = new Set;
+      for (const questId of ordered) {
+        if (!seen.has(questId) && !this.completed.has(questId)) {
+          seen.add(questId);
+          unique.push(questId);
+          this.completed.add(questId);
+        }
+      }
+      if (unique.length)
+        this._save();
+      return { ok: true, completed: unique };
     }
     nextMainQuest() {
       return this.quests.find((quest) => quest.cat === "main" && this.getStatus(quest.id) === "ready") || null;
@@ -1567,6 +1606,329 @@
     }
   }
 
+  // src/core/playerProfileService.js
+  var STORAGE_KEY4 = "playerProfile.mode";
+  var VALID_MODES = new Set(["newbie", "veteran"]);
+
+  class PlayerProfileService {
+    constructor({ storage } = {}) {
+      this.storage = storage;
+      const saved = this.storage?.get?.(STORAGE_KEY4, "newbie");
+      this.mode = VALID_MODES.has(saved) ? saved : "newbie";
+    }
+    getMode() {
+      return this.mode;
+    }
+    setMode(mode) {
+      if (!VALID_MODES.has(mode))
+        return false;
+      this.mode = mode;
+      this.storage?.set?.(STORAGE_KEY4, this.mode);
+      return true;
+    }
+    isVeteran() {
+      return this.mode === "veteran";
+    }
+    isNewbie() {
+      return this.mode === "newbie";
+    }
+    toggle() {
+      const next = this.isVeteran() ? "newbie" : "veteran";
+      this.setMode(next);
+      return this.mode;
+    }
+  }
+
+  // src/core/weaponGraphService.js
+  var NODE_W = 208;
+  var NODE_H = 52;
+  var COL_STEP = 268;
+  var ROW_STEP = 64;
+  var PAD = 32;
+  var GAP_X = 56;
+  var GAP_Y = 46;
+  var SHELF_WIDTH = 1560;
+
+  class WeaponGraphService {
+    constructor({ mastery } = {}) {
+      this.mastery = mastery;
+      this._catalogRef = null;
+      this._usedBy = new Map;
+      this._topoOrder = [];
+      this._layoutCache = new Map;
+      this._relCache = new Map;
+    }
+    _ensureIndex() {
+      const items = this.mastery?.items || [];
+      if (this._catalogRef === items)
+        return;
+      this._catalogRef = items;
+      this._usedBy = new Map;
+      this._layoutCache.clear();
+      this._relCache.clear();
+      const ids = new Set;
+      for (const item of items) {
+        for (const [depId, count] of item.deps || []) {
+          ids.add(depId);
+          ids.add(item.id);
+          if (!this._usedBy.has(depId))
+            this._usedBy.set(depId, []);
+          this._usedBy.get(depId).push([item.id, Number(count) || 1]);
+        }
+      }
+      const memo = new Map;
+      const visiting = new Set;
+      const depthOf = (id) => {
+        if (memo.has(id))
+          return memo.get(id);
+        if (visiting.has(id))
+          return 0;
+        visiting.add(id);
+        let depth = 0;
+        const item = this.mastery?.byId?.get(id);
+        for (const [depId] of item?.deps || []) {
+          depth = Math.max(depth, depthOf(depId) + 1);
+        }
+        visiting.delete(id);
+        memo.set(id, depth);
+        return depth;
+      };
+      this._topoOrder = Array.from(ids).sort((a, b) => depthOf(b) - depthOf(a));
+    }
+    isUsedAsMaterial(id) {
+      this._ensureIndex();
+      return this._usedBy.has(id);
+    }
+    computeCraftNeed() {
+      this._ensureIndex();
+      const need = {};
+      for (const id of this._topoOrder) {
+        let consumed = 0;
+        for (const [userId, count] of this._usedBy.get(id) || []) {
+          consumed += count * (need[userId] || 0);
+        }
+        const selfNeed = this.mastery?.getState(id) === 0 ? 1 : 0;
+        need[id] = Math.max(selfNeed, consumed);
+      }
+      return need;
+    }
+    getMaterialList() {
+      this._ensureIndex();
+      const need = this.computeCraftNeed();
+      const list = [];
+      for (const [id, qty] of Object.entries(need)) {
+        if (!qty || !this._usedBy.has(id))
+          continue;
+        const users = (this._usedBy.get(id) || []).map(([userId, count]) => ({
+          id: userId,
+          count: count * (need[userId] || 0),
+          item: this.mastery?.byId?.get(userId) || null
+        })).filter((entry) => entry.count > 0);
+        if (users.length) {
+          list.push({
+            id,
+            qty,
+            state: this.mastery?.getState(id) ?? 0,
+            item: this.mastery?.byId?.get(id) || null,
+            users
+          });
+        }
+      }
+      const nameOf = (entry) => entry.item?.name || entry.id;
+      list.sort((a, b) => b.qty - a.qty || nameOf(a).localeCompare(nameOf(b), "zh-CN"));
+      return list;
+    }
+    formatMaterialChecklist(mats = this.getMaterialList()) {
+      const lines = ["Warframe 材料武器制作清单（总需制作数量）"];
+      for (const entry of mats) {
+        const name = entry.item?.name || entry.id;
+        const used = entry.users.map((u) => `${u.item?.name || u.id}${u.count > 1 ? ` ×${u.count}` : ""}`).join("、");
+        lines.push(`${name} ×${entry.qty}（用于 ${used}）`);
+      }
+      return lines.join(`
+`);
+    }
+    getRelatedIds(id) {
+      this._ensureIndex();
+      const cached = this._relCache.get(id);
+      if (cached)
+        return cached;
+      const related = new Set([id]);
+      const up = new Set;
+      const upStack = [id];
+      while (upStack.length) {
+        const cur = upStack.pop();
+        const item = this.mastery?.byId?.get(cur);
+        for (const [depId] of item?.deps || []) {
+          if (!up.has(depId)) {
+            up.add(depId);
+            upStack.push(depId);
+          }
+        }
+      }
+      const down = new Set;
+      const downStack = [id];
+      while (downStack.length) {
+        const cur = downStack.pop();
+        for (const [userId] of this._usedBy.get(cur) || []) {
+          if (!down.has(userId)) {
+            down.add(userId);
+            downStack.push(userId);
+          }
+        }
+      }
+      for (const nodeId of up)
+        related.add(nodeId);
+      for (const nodeId of down)
+        related.add(nodeId);
+      this._relCache.set(id, related);
+      return related;
+    }
+    layoutGraph(mode = "mat") {
+      this._ensureIndex();
+      const dir = mode === "prod" ? "prod" : "mat";
+      const cached = this._layoutCache.get(dir);
+      if (cached)
+        return cached;
+      const edges = [];
+      for (const item of this.mastery?.items || []) {
+        for (const [depId, count] of item.deps || []) {
+          const n = Number(count) || 1;
+          edges.push(dir === "mat" ? { a: depId, b: item.id, n, prod: item.id } : { a: item.id, b: depId, n, prod: item.id });
+        }
+      }
+      const ids = new Set;
+      const undirected = new Map;
+      for (const edge of edges) {
+        ids.add(edge.a);
+        ids.add(edge.b);
+        if (!undirected.has(edge.a))
+          undirected.set(edge.a, new Set);
+        if (!undirected.has(edge.b))
+          undirected.set(edge.b, new Set);
+        undirected.get(edge.a).add(edge.b);
+        undirected.get(edge.b).add(edge.a);
+      }
+      const preds = new Map;
+      const succs = new Map;
+      for (const id of ids) {
+        preds.set(id, []);
+        succs.set(id, []);
+      }
+      for (const edge of edges) {
+        preds.get(edge.b).push(edge.a);
+        succs.get(edge.a).push(edge.b);
+      }
+      const compOf = new Map;
+      const comps = [];
+      for (const id of ids) {
+        if (compOf.has(id))
+          continue;
+        const idx = comps.length;
+        const comp = [];
+        const stack = [id];
+        compOf.set(id, idx);
+        while (stack.length) {
+          const cur = stack.pop();
+          comp.push(cur);
+          for (const nb of undirected.get(cur)) {
+            if (!compOf.has(nb)) {
+              compOf.set(nb, idx);
+              stack.push(nb);
+            }
+          }
+        }
+        comps.push(comp);
+      }
+      const nameOf = (id) => this.mastery?.byId?.get(id)?.name || id;
+      const pos = {};
+      const compInfo = [];
+      for (const comp of comps) {
+        const layer = new Map;
+        const visiting = new Set;
+        const lay = (id) => {
+          if (layer.has(id))
+            return layer.get(id);
+          if (visiting.has(id))
+            return 0;
+          visiting.add(id);
+          let level = 0;
+          for (const p of preds.get(id))
+            level = Math.max(level, lay(p) + 1);
+          visiting.delete(id);
+          layer.set(id, level);
+          return level;
+        };
+        let maxL = 0;
+        for (const id of comp)
+          maxL = Math.max(maxL, lay(id));
+        const cols = Array.from({ length: maxL + 1 }, () => []);
+        for (const id of comp)
+          cols[layer.get(id)].push(id);
+        const yPos = new Map;
+        const assign = (col) => col.forEach((id, index) => yPos.set(id, index * ROW_STEP));
+        for (const col of cols)
+          col.sort((a, b) => nameOf(a).localeCompare(nameOf(b), "zh-CN"));
+        cols.forEach(assign);
+        const reorder = (col, nbFn) => {
+          const score = new Map;
+          for (const id of col) {
+            const nb = nbFn(id);
+            score.set(id, nb.length ? nb.reduce((acc, x) => acc + yPos.get(x), 0) / nb.length : yPos.get(id));
+          }
+          col.sort((a, b) => score.get(a) - score.get(b) || nameOf(a).localeCompare(nameOf(b), "zh-CN"));
+          assign(col);
+        };
+        for (let iter = 0;iter < 2; iter += 1) {
+          for (let c = 1;c <= maxL; c += 1)
+            reorder(cols[c], (id) => preds.get(id));
+          for (let c = maxL - 1;c >= 0; c -= 1)
+            reorder(cols[c], (id) => succs.get(id));
+        }
+        let w = 0;
+        let h = 0;
+        for (let c = 0;c <= maxL; c += 1) {
+          for (const id of cols[c]) {
+            pos[id] = { x: c * COL_STEP, y: yPos.get(id) };
+            w = Math.max(w, c * COL_STEP + NODE_W);
+            h = Math.max(h, yPos.get(id) + NODE_H);
+          }
+        }
+        compInfo.push({ ids: comp, w, h, key: nameOf(comp[0]) });
+      }
+      compInfo.sort((a, b) => b.h - a.h || b.w - a.w || a.key.localeCompare(b.key, "zh-CN"));
+      let cx = PAD;
+      let cy = PAD;
+      let shelfH = 0;
+      let maxX = PAD;
+      for (const comp of compInfo) {
+        if (cx > PAD && cx + comp.w > PAD + SHELF_WIDTH) {
+          cx = PAD;
+          cy += shelfH + GAP_Y;
+          shelfH = 0;
+        }
+        for (const id of comp.ids) {
+          pos[id].x += cx;
+          pos[id].y += cy;
+        }
+        cx += comp.w + GAP_X;
+        shelfH = Math.max(shelfH, comp.h);
+        maxX = Math.max(maxX, cx - GAP_X);
+      }
+      const result = {
+        nodes: Array.from(ids),
+        edges,
+        pos,
+        width: maxX + PAD,
+        height: cy + shelfH + PAD,
+        nodeWidth: NODE_W,
+        nodeHeight: NODE_H
+      };
+      this._layoutCache.set(dir, result);
+      return result;
+    }
+  }
+
   // src/core/container.js
   var FRESH_TTL_MS = 5 * 60 * 1000;
   function isFreshSnapshot(snapshot, nowMs) {
@@ -1629,6 +1991,8 @@
     const weekly = new WeeklyService({ storage, clock });
     const news = new NewsGuideService;
     const bounties = new BountyWatchService({ storage, win, clock });
+    const profile = new PlayerProfileService({ storage });
+    const weaponGraph = new WeaponGraphService({ mastery });
     const assets = new AssetResolver({
       basePath,
       manifest: assetConfig.manifest,
@@ -1716,6 +2080,8 @@
       weekly,
       news,
       bounties,
+      profile,
+      weaponGraph,
       assets,
       initialSnapshot,
       refreshAll
@@ -2034,11 +2400,13 @@
     worldState,
     mastery,
     market,
+    profile,
     assets,
     utils,
     onNavigate,
     onRefresh,
-    onOpenArticle
+    onOpenArticle,
+    onProfileChange
   }) {
     const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
     let activeChannel = "frontpage";
@@ -2109,6 +2477,7 @@
     }
     function renderMasthead() {
       const markUrl = assets.resolveIcon("solrelay-mark");
+      const mode = profile?.getMode?.() || "newbie";
       const tabsHtml = CHANNELS.map((ch) => `
       <button type="button" class="channel-tab${ch.id === activeChannel ? " is-active" : ""}"
         data-channel="${ch.id}" aria-current="${ch.id === activeChannel ? "page" : "false"}">
@@ -2126,6 +2495,10 @@
         </button>
         <nav class="channel-nav" aria-label="频道导航">${tabsHtml}</nav>
         <div class="masthead-right">
+          <div class="profile-switch" role="group" aria-label="仓鼠模式切换">
+            <button type="button" class="profile-switch__btn${mode === "newbie" ? " is-active" : ""}" data-profile-mode="newbie" aria-pressed="${mode === "newbie" ? "true" : "false"}" title="显示萌新开图主线与配装引导">新仓鼠</button>
+            <button type="button" class="profile-switch__btn${mode === "veteran" ? " is-active" : ""}" data-profile-mode="veteran" aria-pressed="${mode === "veteran" ? "true" : "false"}" title="隐藏萌新开图引导，聚焦终局工具">老仓鼠</button>
+          </div>
           <button type="button" class="btn btn-sm masthead-sync" data-action="refresh" ${refreshing ? "disabled" : ""} title="手动刷新行情、赏金与世界状态">
             ${refreshing ? "同步中…" : "同步实况"}
           </button>
@@ -2142,6 +2515,19 @@
         onOpenArticle?.(btn.dataset.openNews);
     });
     mastheadEl.addEventListener("click", (event) => {
+      const modeBtn = event.target.closest("[data-profile-mode]");
+      if (modeBtn && profile) {
+        const nextMode = modeBtn.dataset.profileMode;
+        if (nextMode !== profile.getMode() && profile.setMode(nextMode)) {
+          mastheadEl.querySelectorAll("[data-profile-mode]").forEach((btn) => {
+            const active = btn.dataset.profileMode === nextMode;
+            btn.classList.toggle("is-active", active);
+            btn.setAttribute("aria-pressed", active ? "true" : "false");
+          });
+          onProfileChange?.(nextMode);
+        }
+        return;
+      }
       const refreshBtn = event.target.closest('[data-action="refresh"]');
       if (refreshBtn) {
         onRefresh?.();
@@ -2225,6 +2611,7 @@
     quests,
     weekly,
     news,
+    profile,
     assets,
     utils,
     onNavigate,
@@ -2366,6 +2753,34 @@
         ...pickFrames.map((f) => `<button type="button" class="mini-gear-btn" data-open-item="${escapeHtml(f.item?.id || "")}">甲 · ${escapeHtml(f.name)}</button>`),
         ...pickWeapons.map((w) => `<button type="button" class="mini-gear-btn" data-open-item="${escapeHtml(w.item?.id || "")}">武 · ${escapeHtml(w.name)}</button>`)
       ].join("");
+      const isVeteran = Boolean(profile?.isVeteran?.());
+      const hideQuestPrompts = isVeteran || !nextQuest;
+      const weeklySnap = weekly.getSnapshot();
+      const thirdPickCardHtml = hideQuestPrompts ? `
+              <article class="paper-card pick-card">
+                <div class="pick-card__head">
+                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon("solrelay-mark"))}" alt="老仓鼠终局速览">
+                  <div>
+                    <span class="tag-pill tag-pill--olive">${isVeteran ? "老仓鼠 · 终局工具" : "主线已追平"}</span>
+                    <h4>本周必做 <span data-endgame-weekly-count>${weeklySnap.completed}/${weeklySnap.total}</span> · 武器依赖与赏金监控</h4>
+                  </div>
+                </div>
+                <p>无需重复查看开图主线：直达武器制作依赖图防误卖材料、监控平原阿耶精华赏金或核对本周高阶周常。</p>
+                <div class="pick-card__foot pick-card__foot--actions">
+                  <button type="button" class="btn btn-sm btn-amber" data-goto="arsenal" data-subtab="tree">武器依赖图 →</button>
+                  <button type="button" class="btn btn-sm" data-goto="bounties">平原赏金 →</button>
+                  <button type="button" class="btn btn-sm" data-goto="weekly">周常清单 →</button>
+                </div>
+              </article>` : `
+              <article class="paper-card pick-card">
+                <div class="pick-card__head">
+                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon("solrelay-mark"))}" alt="萌新开图主线优先">
+                  <div><span class="tag-pill tag-pill--olive">萌新开图 · 主线优先</span><h4>优先推主线：${escapeHtml(nextQuest.name)}</h4></div>
+                </div>
+                <p>沿星球接合点直推主线（尽早加满研氏族、提前备航道星舰与虚空锐将）。建议搭配高生存战甲 + 主力输出武器平稳开荒：</p>
+                <div class="mini-gear-row">${gearButtonsHtml}</div>
+                <div class="pick-card__foot"><span>任务进度 ${qStats.done}/${qStats.total}</span><button type="button" class="btn btn-sm" data-goto="quests">开图攻略 →</button></div>
+              </article>`;
       rootEl.innerHTML = `
       <div class="frontpage-grid">
         <div class="frontpage-lead">
@@ -2410,15 +2825,7 @@
                 <p>${baroCopy}</p>
                 <div class="pick-card__foot"><span>${escapeHtml(baroLoc)}</span><button type="button" class="btn btn-sm" data-goto="market" data-subtab="${baroAway ? "junk" : "baro"}">${baroAway ? "看金垃圾 →" : "进入比价 →"}</button></div>
               </article>
-              <article class="paper-card pick-card">
-                <div class="pick-card__head">
-                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon("solrelay-mark"))}" alt="萌新开图主线优先">
-                  <div><span class="tag-pill tag-pill--olive">萌新开图 · 主线优先</span><h4>${nextQuest ? `优先推主线：${escapeHtml(nextQuest.name)}` : "主线已全部达成"}</h4></div>
-                </div>
-                <p>沿星球接合点直推主线（尽早加满研氏族、提前备航道星舰与虚空锐将）。建议搭配高生存战甲 + 主力输出武器平稳开荒：</p>
-                <div class="mini-gear-row">${gearButtonsHtml}</div>
-                <div class="pick-card__foot"><span>任务进度 ${qStats.done}/${qStats.total}</span><button type="button" class="btn btn-sm" data-goto="quests">开图攻略 →</button></div>
-              </article>
+              ${thirdPickCardHtml}
             </div>
           </section>
 
@@ -2491,6 +2898,11 @@
         const b = rootEl.querySelector("#frontpage-weekly-box");
         if (b)
           b.innerHTML = renderWeeklyMini();
+        const countEl = rootEl.querySelector("[data-endgame-weekly-count]");
+        if (countEl) {
+          const snap = weekly.getSnapshot();
+          countEl.textContent = `${snap.completed}/${snap.total}`;
+        }
       });
     }
     function tick(cycles) {
@@ -2513,6 +2925,428 @@
     return { render, tick };
   }
 
+  // src/views/weaponDepGraphView.js
+  var STATUS_LABELS = ["未做", "已造", "已精通"];
+  var STATUS_PILL = ["tag-pill tag-pill--terracotta", "tag-pill tag-pill--amber", "tag-pill tag-pill--olive"];
+  var clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  var trunc = (value, maxLen) => {
+    const text = String(value ?? "");
+    return text.length > maxLen ? `${text.slice(0, maxLen - 1)}…` : text;
+  };
+  function copyToClipboard(text) {
+    if (navigator.clipboard?.writeText)
+      return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.cssText = "position:fixed;opacity:0;pointer-events:none;";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        resolve();
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+  function createWeaponDepGraphView({ mastery, weaponGraph, utils, onOpenItem }) {
+    const { escapeHtml, debounce } = utils;
+    const state = {
+      mode: "mat",
+      dimMastered: true,
+      panelOpen: false,
+      search: "",
+      tx: 16,
+      ty: 16,
+      k: 0.78,
+      inited: false,
+      layout: null
+    };
+    let hostEl = null;
+    let hoveredId = null;
+    let nodeEls = new Map;
+    let linkEls = [];
+    const getCanvas = () => hostEl?.querySelector("#dep-graph-canvas") || null;
+    function applyTransform() {
+      const root = hostEl?.querySelector("#dep-graph-root");
+      if (root) {
+        root.setAttribute("transform", `translate(${state.tx.toFixed(1)},${state.ty.toFixed(1)}) scale(${state.k.toFixed(3)})`);
+      }
+      const pct = hostEl?.querySelector("#dep-zoom-pct");
+      if (pct)
+        pct.textContent = `${Math.round(state.k * 100)}%`;
+      const cv = getCanvas();
+      if (cv) {
+        cv.style.backgroundPosition = `${state.tx.toFixed(1)}px ${state.ty.toFixed(1)}px`;
+        cv.style.backgroundSize = `${(26 * state.k).toFixed(1)}px ${(26 * state.k).toFixed(1)}px`;
+      }
+    }
+    function zoomAt(mx, my, factor) {
+      const nextK = clamp(state.k * factor, 0.2, 2.5);
+      const ratio = nextK / state.k;
+      state.tx = mx - (mx - state.tx) * ratio;
+      state.ty = my - (my - state.ty) * ratio;
+      state.k = nextK;
+      applyTransform();
+    }
+    function fitCanvas() {
+      const cv = getCanvas();
+      const lay = state.layout;
+      if (!cv || !lay)
+        return;
+      const w = cv.clientWidth || 800;
+      const h = cv.clientHeight || 520;
+      state.k = clamp(Math.min((w - 36) / lay.width, (h - 36) / lay.height), 0.2, 1.2);
+      state.tx = (w - lay.width * state.k) / 2;
+      state.ty = (h - lay.height * state.k) / 2;
+      applyTransform();
+    }
+    function initPosition() {
+      const cv = getCanvas();
+      const lay = state.layout;
+      if (!cv || !lay)
+        return;
+      const w = cv.clientWidth || 800;
+      const h = cv.clientHeight || 520;
+      const fitK = Math.min((w - 36) / lay.width, (h - 36) / lay.height);
+      state.k = clamp(Math.max(fitK * 1.55, 0.68), 0.25, 1.1);
+      const renderedW = lay.width * state.k;
+      state.tx = renderedW < w ? (w - renderedW) / 2 : 16;
+      state.ty = 16;
+      applyTransform();
+    }
+    function handleZoomAction(action) {
+      const cv = getCanvas();
+      if (!cv)
+        return;
+      const cx = (cv.clientWidth || 800) / 2;
+      const cy = (cv.clientHeight || 520) / 2;
+      if (action === "in")
+        zoomAt(cx, cy, 1.25);
+      else if (action === "out")
+        zoomAt(cx, cy, 0.8);
+      else if (action === "fit")
+        fitCanvas();
+      else if (action === "reset")
+        zoomAt(cx, cy, 1 / state.k);
+    }
+    function applySearchHighlight(focusFirst) {
+      const terms = state.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      let firstHit = null;
+      let hitCount = 0;
+      for (const [id, el] of nodeEls) {
+        const item = mastery.byId.get(id);
+        const hay = item ? `${item.name} ${item.en || ""}`.toLowerCase() : "";
+        const matched = terms.length > 0 && terms.every((t) => hay.includes(t));
+        el.classList.toggle("is-hl", matched);
+        if (matched) {
+          hitCount += 1;
+          if (!firstHit)
+            firstHit = id;
+        }
+      }
+      const hint = hostEl?.querySelector("#dep-search-count");
+      if (hint) {
+        hint.textContent = terms.length ? hitCount ? `命中 ${hitCount} 节点` : "无匹配节点" : "";
+      }
+      if (!firstHit || !focusFirst)
+        return;
+      const cv = getCanvas();
+      const pos = state.layout?.pos?.[firstHit];
+      if (!cv || !pos)
+        return;
+      if (state.k < 0.72)
+        state.k = 0.88;
+      state.tx = cv.clientWidth / 2 - (pos.x + state.layout.nodeWidth / 2) * state.k;
+      state.ty = cv.clientHeight / 2 - (pos.y + state.layout.nodeHeight / 2) * state.k;
+      applyTransform();
+    }
+    function setHoverNode(id) {
+      hoveredId = id;
+      const cv = getCanvas();
+      if (!cv)
+        return;
+      if (!id) {
+        cv.classList.remove("has-hover");
+        cv.querySelectorAll(".is-rel, .is-hov").forEach((el) => el.classList.remove("is-rel", "is-hov"));
+        return;
+      }
+      const related = weaponGraph.getRelatedIds(id);
+      cv.classList.add("has-hover");
+      for (const [nid, el] of nodeEls) {
+        el.classList.toggle("is-rel", related.has(nid));
+        el.classList.toggle("is-hov", nid === id);
+      }
+      for (const link of linkEls) {
+        link.el.classList.toggle("is-rel", related.has(link.a) && related.has(link.b));
+      }
+    }
+    function bindCanvasInteractions() {
+      const cv = getCanvas();
+      if (!cv)
+        return;
+      let drag = null;
+      cv.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0)
+          return;
+        setHoverNode(null);
+        drag = {
+          x: e.clientX,
+          y: e.clientY,
+          tx: state.tx,
+          ty: state.ty,
+          moved: false,
+          node: e.target.closest?.(".dep-node") || null,
+          pid: e.pointerId
+        };
+        try {
+          cv.setPointerCapture(e.pointerId);
+        } catch {}
+        cv.classList.add("is-grabbing");
+      });
+      cv.addEventListener("pointermove", (e) => {
+        if (!drag) {
+          const node = e.target.closest?.(".dep-node") || null;
+          const id = node?.getAttribute("data-open-item") || null;
+          if (id !== hoveredId)
+            setHoverNode(id);
+          return;
+        }
+        const dx = e.clientX - drag.x;
+        const dy = e.clientY - drag.y;
+        if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 5)
+          drag.moved = true;
+        if (drag.moved) {
+          state.tx = drag.tx + dx;
+          state.ty = drag.ty + dy;
+          applyTransform();
+        }
+      });
+      cv.addEventListener("pointerleave", () => setHoverNode(null));
+      const endDrag = (e) => {
+        if (!drag)
+          return;
+        const prev = drag;
+        drag = null;
+        cv.classList.remove("is-grabbing");
+        try {
+          cv.releasePointerCapture(prev.pid);
+        } catch {}
+        if (!prev.moved && prev.node && e.type === "pointerup") {
+          const id = prev.node.getAttribute("data-open-item");
+          if (id)
+            onOpenItem?.(id);
+        }
+      };
+      cv.addEventListener("pointerup", endDrag);
+      cv.addEventListener("pointercancel", endDrag);
+      cv.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const rect = cv.getBoundingClientRect();
+        zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+      }, { passive: false });
+    }
+    function renderMaterialPanel(mats, totalQty) {
+      if (!mats.length)
+        return "";
+      const rowsHtml = mats.map((m) => {
+        const name = m.item?.name || m.id;
+        const en = m.item?.en && m.item.en !== name ? `<small>${escapeHtml(m.item.en)}</small>` : "";
+        const usersHtml = m.users.map((u) => `<button type="button" class="dep-mat-user" data-dep-open="${escapeHtml(u.id)}">${escapeHtml(u.item?.name || u.id)}${u.count > 1 ? ` ×${u.count}` : ""}</button>`).join("、");
+        return `
+        <div class="dep-mat-row">
+          <span class="dep-dot s${m.state}"></span>
+          <button type="button" class="dep-mat-name" data-dep-open="${escapeHtml(m.id)}">${escapeHtml(name)}${en}</button>
+          <span class="${STATUS_PILL[m.state] || "tag-pill"}">${STATUS_LABELS[m.state] || "未做"}</span>
+          <span class="dep-mat-qty" title="总需制作 ${m.qty} 把">×${m.qty}</span>
+          <span class="dep-mat-used">用于 ${usersHtml}</span>
+        </div>`;
+      }).join("");
+      return `
+      <div class="paper-card dep-mat-panel" id="dep-mat-panel"${state.panelOpen ? "" : " hidden"}>
+        <div class="dep-mat-panel__head">
+          <h3>材料武器制作清单 <span class="tag-pill tag-pill--amber">${mats.length} 种 · 共 ${totalQty} 把</span></h3>
+          <p>按尚未制作的目标武器沿依赖链累加：每把材料武器可先水满再作材料，不重复计入。节点角标「共需 N」为总需数量，连线 ×N 为单件配方用量。</p>
+        </div>
+        <div class="dep-mat-list">${rowsHtml}</div>
+      </div>`;
+    }
+    const onSearchInput = debounce((value) => {
+      state.search = value;
+      applySearchHighlight(true);
+    }, 140);
+    function render(containerEl) {
+      hostEl = containerEl;
+      if (!hostEl)
+        return;
+      const lay = state.layout = weaponGraph.layoutGraph(state.mode);
+      hoveredId = null;
+      const need = weaponGraph.computeCraftNeed();
+      const mats = weaponGraph.getMaterialList();
+      const totalQty = mats.reduce((sum, entry) => sum + entry.qty, 0);
+      const { nodeWidth: nw, nodeHeight: nh } = lay;
+      const edgesHtml = lay.edges.map((e) => {
+        const pa = lay.pos[e.a];
+        const pb = lay.pos[e.b];
+        const x1 = pa.x + nw;
+        const y1 = pa.y + nh / 2;
+        const x2 = pb.x;
+        const y2 = pb.y + nh / 2;
+        const mx = (x1 + x2) / 2;
+        const d = `M${x1.toFixed(1)},${y1.toFixed(1)} C${mx.toFixed(1)},${y1.toFixed(1)} ${mx.toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
+        const dimCls = mastery.getState(e.prod) === 2 ? " is-dim" : "";
+        const attrs = `data-a="${escapeHtml(e.a)}" data-b="${escapeHtml(e.b)}"`;
+        let badge = "";
+        if (e.n > 1) {
+          const lx = (x1 + x2) / 2;
+          const ly = (y1 + y2) / 2;
+          badge = `<g class="dep-edge-label${dimCls}" ${attrs} transform="translate(${lx.toFixed(1)},${ly.toFixed(1)})"><rect x="-15" y="-9.5" width="30" height="19" rx="9.5"/><text y="4" text-anchor="middle">×${e.n}</text></g>`;
+        }
+        return `<path class="dep-edge${e.n > 1 ? " is-multi" : ""}${dimCls}" ${attrs} d="${d}"/>${badge}`;
+      }).join("");
+      const nodesHtml = lay.nodes.map((id) => {
+        const item = mastery.byId.get(id);
+        const st = mastery.getState(id);
+        const p = lay.pos[id];
+        const qty = need[id] || 0;
+        const dimCls = st === 2 ? " is-dim" : "";
+        const needBadge = weaponGraph.isUsedAsMaterial(id) && qty > 0 ? `<g class="dep-need-pill" transform="translate(${nw - 54},6)"><rect width="48" height="17" rx="8.5"/><text x="24" y="12" text-anchor="middle">共需 ${qty}</text></g>` : "";
+        return `
+        <g class="dep-node s${st}${dimCls}" data-open-item="${escapeHtml(id)}" transform="translate(${p.x},${p.y})">
+          <rect class="dep-node__box" width="${nw}" height="${nh}" rx="10"/>
+          <rect class="dep-node__accent" x="4" y="8" width="4" height="${nh - 16}" rx="2"/>
+          <text class="dep-node__name" x="18" y="23">${escapeHtml(trunc(item?.name || id, 11))}</text>
+          <text class="dep-node__en" x="18" y="40">${escapeHtml(trunc(item?.en || "", 26))}</text>
+          ${needBadge}
+        </g>`;
+      }).join("");
+      hostEl.innerHTML = `
+      <div class="dep-graph-wrap">
+        <div class="dep-toolbar">
+          <div class="dep-seg" role="group" aria-label="依赖流向">
+            <button type="button" class="dep-seg__btn${state.mode === "mat" ? " is-active" : ""}" data-dep-mode="mat" title="左侧为材料，右侧为成品">材料 → 成品</button>
+            <button type="button" class="dep-seg__btn${state.mode === "prod" ? " is-active" : ""}" data-dep-mode="prod" title="左侧为成品，右侧为材料">成品 → 材料</button>
+          </div>
+          <label class="dep-chk"><input type="checkbox" id="dep-chk-dim"${state.dimMastered ? " checked" : ""}> 淡化已精通</label>
+          <div class="dep-search-box">
+            <input type="search" class="search-input dep-search-input" id="dep-search-input" value="${escapeHtml(state.search)}" placeholder="搜索武器定位节点…">
+            <span class="dep-search-count" id="dep-search-count"></span>
+          </div>
+          <div class="dep-toolbar__actions">
+            ${mats.length ? `
+              <button type="button" class="btn btn-sm ${state.panelOpen ? "btn-amber" : ""}" data-dep-toggle-panel>${state.panelOpen ? "收起清单" : `制作清单 (${totalQty} 把)`}</button>
+              <button type="button" class="btn btn-sm" data-dep-copy>复制清单</button>
+            ` : '<span class="tag-pill tag-pill--olive">所需材料武器已全部完成</span>'}
+          </div>
+        </div>
+        ${renderMaterialPanel(mats, totalQty)}
+        <div class="dep-canvas-shell">
+          <div class="dep-graph-canvas${state.dimMastered ? " is-dim-done" : ""}" id="dep-graph-canvas">
+            <svg width="100%" height="100%" aria-label="武器制作依赖图">
+              <g id="dep-graph-root">
+                <g class="dep-edges">${edgesHtml}</g>
+                <g class="dep-nodes">${nodesHtml}</g>
+              </g>
+            </svg>
+          </div>
+          <div class="dep-hud-legend" aria-hidden="true">
+            <span><i class="dep-dot s0"></i>未做</span>
+            <span><i class="dep-dot s1"></i>已造</span>
+            <span><i class="dep-dot s2"></i>已精通</span>
+            <span class="dep-hud-sep"></span>
+            <span class="dep-hud-note">悬停高亮整条依赖链 · 拖动平移 · 滚轮缩放 · 点击查看详情</span>
+          </div>
+          <div class="dep-zoom-bar" role="group" aria-label="画布缩放控制">
+            <button type="button" data-dep-zoom="out" aria-label="缩小" title="缩小">−</button>
+            <span id="dep-zoom-pct">${Math.round(state.k * 100)}%</span>
+            <button type="button" data-dep-zoom="in" aria-label="放大" title="放大">＋</button>
+            <button type="button" data-dep-zoom="fit" title="适应画布">适应</button>
+            <button type="button" data-dep-zoom="reset" title="重置缩放">重置</button>
+          </div>
+        </div>
+      </div>`;
+      const cv = getCanvas();
+      nodeEls = new Map;
+      cv?.querySelectorAll(".dep-node").forEach((el) => nodeEls.set(el.getAttribute("data-open-item"), el));
+      linkEls = [];
+      cv?.querySelectorAll(".dep-edge, .dep-edge-label").forEach((el) => {
+        linkEls.push({ el, a: el.getAttribute("data-a"), b: el.getAttribute("data-b") });
+      });
+      bindCanvasInteractions();
+      applyTransform();
+      if (!state.inited) {
+        state.inited = true;
+        requestAnimationFrame(() => initPosition());
+      }
+      if (state.search.trim())
+        applySearchHighlight(false);
+      const searchInput = hostEl.querySelector("#dep-search-input");
+      searchInput?.addEventListener("input", (e) => onSearchInput(e.target.value));
+      searchInput?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          state.search = e.target.value;
+          applySearchHighlight(true);
+        }
+      });
+      hostEl.querySelector("#dep-chk-dim")?.addEventListener("change", (e) => {
+        state.dimMastered = Boolean(e.target.checked);
+        getCanvas()?.classList.toggle("is-dim-done", state.dimMastered);
+      });
+      hostEl.querySelector(".dep-graph-wrap")?.addEventListener("click", (e) => {
+        const modeBtn = e.target.closest("[data-dep-mode]");
+        if (modeBtn) {
+          const nextMode = modeBtn.dataset.depMode;
+          if (nextMode !== state.mode) {
+            state.mode = nextMode;
+            state.inited = false;
+            render(hostEl);
+          }
+          return;
+        }
+        if (e.target.closest("[data-dep-toggle-panel]")) {
+          state.panelOpen = !state.panelOpen;
+          const panel = hostEl.querySelector("#dep-mat-panel");
+          if (panel)
+            panel.hidden = !state.panelOpen;
+          const btn = hostEl.querySelector("[data-dep-toggle-panel]");
+          if (btn) {
+            btn.classList.toggle("btn-amber", state.panelOpen);
+            btn.textContent = state.panelOpen ? "收起清单" : `制作清单 (${totalQty} 把)`;
+          }
+          return;
+        }
+        const copyBtn = e.target.closest("[data-dep-copy]");
+        if (copyBtn) {
+          const text = weaponGraph.formatMaterialChecklist(mats);
+          copyToClipboard(text).then(() => {
+            copyBtn.textContent = "已复制 ✓";
+            setTimeout(() => {
+              copyBtn.textContent = "复制清单";
+            }, 1800);
+          }).catch(() => {
+            copyBtn.textContent = "复制失败";
+            setTimeout(() => {
+              copyBtn.textContent = "复制清单";
+            }, 1800);
+          });
+          return;
+        }
+        const zoomBtn = e.target.closest("[data-dep-zoom]");
+        if (zoomBtn) {
+          handleZoomAction(zoomBtn.dataset.depZoom);
+          return;
+        }
+        const openBtn = e.target.closest("[data-dep-open]");
+        if (openBtn?.dataset.depOpen) {
+          onOpenItem?.(openBtn.dataset.depOpen);
+        }
+      });
+    }
+    return { render };
+  }
+
   // src/views/arsenalView.js
   var STATUS_OPTS = [
     ["all", "全部状态"],
@@ -2522,7 +3356,8 @@
     ["needsDependency", "缺依赖"]
   ];
   var SORT_OPTS = [
-    ["name", "按名称"],
+    ["ingame", "游戏内顺序 (A→Z)"],
+    ["name", "按中文拼音"],
     ["mr", "按段位 MR"],
     ["points", "按精通经验"],
     ["state", "按完成态"],
@@ -2530,10 +3365,15 @@
   ];
   var STATE_LABELS = ["未做", "已造", "已精通"];
   var PAGE_SIZE = 60;
-  function createArsenalView({ rootEl, mastery, assets, utils, onMasteryChange, onOpenItem }) {
+  function createArsenalView({ rootEl, mastery, weaponGraph, assets, utils, onMasteryChange, onOpenItem }) {
     const { escapeHtml, formatNumber, debounce } = utils;
-    const state = { group: "all", status: "all", search: "", sort: "name", order: "asc", limit: PAGE_SIZE };
+    const state = { subtab: "list", group: "all", status: "all", search: "", sort: "ingame", order: "asc", limit: PAGE_SIZE };
+    const depGraphView = createWeaponDepGraphView({ mastery, weaponGraph, utils, onOpenItem });
     let bound = false;
+    const setSubtab = (tab) => {
+      if (tab === "list" || tab === "tree")
+        state.subtab = tab;
+    };
     function renderGroupTabs() {
       const gStats = mastery.getGroupStats();
       const overall = mastery.getStats();
@@ -2543,6 +3383,7 @@
     function renderItemCard(item) {
       const st = mastery.getState(item.id);
       const missing = mastery.getMissingDependencies(item.id).length;
+      const matNeed = mastery.getUsedFor(item.id).filter((entry) => entry.state < 2).reduce((sum, entry) => sum + (entry.count || 1), 0);
       return `
       <article class="item-card state-${st}">
         <button type="button" class="item-card__body" data-open-item="${escapeHtml(item.id)}">
@@ -2555,24 +3396,34 @@
               <span class="tag-pill">MR ${formatNumber(item.mr || 0)}</span>
               <span class="tag-pill">${formatNumber(item.points || 0)} 经验</span>
               ${missing ? `<span class="tag-pill tag-pill--terracotta">缺 ${missing} 依赖</span>` : ""}
+              ${matNeed ? `<span class="tag-pill tag-pill--amber" title="用于制作尚未精通的装备，切勿误卖">作材料 ×${matNeed}</span>` : ""}
             </span>
           </span>
         </button>
         <button type="button" class="state-btn state-btn--${st}" data-cycle-id="${escapeHtml(item.id)}" title="点击切换精通状态">${STATE_LABELS[st]}</button>
       </article>`;
     }
+    function updateHeaderStats() {
+      const statsEl = rootEl.querySelector("#arsenal-header-stats");
+      if (!statsEl)
+        return;
+      const s = mastery.getStats();
+      statsEl.innerHTML = `<span class="tag-pill tag-pill--olive">已精通 ${formatNumber(s.mastered)}</span>` + `<span class="tag-pill tag-pill--amber">已造 ${formatNumber(s.built)}</span>` + `<span class="tag-pill">${escapeHtml(s.mrLabel)} · 距下段还需 ${formatNumber(s.nextMrRemaining)}</span>`;
+    }
     function renderResults() {
+      updateHeaderStats();
+      if (state.subtab === "tree") {
+        const treeHost = rootEl.querySelector("#arsenal-tree-host");
+        if (treeHost)
+          depGraphView.render(treeHost);
+        return;
+      }
       const box = rootEl.querySelector("#arsenal-results");
       if (!box)
         return;
       const groupsEl = rootEl.querySelector("#arsenal-groups");
       if (groupsEl)
         groupsEl.innerHTML = renderGroupTabs();
-      const statsEl = rootEl.querySelector("#arsenal-header-stats");
-      if (statsEl) {
-        const s = mastery.getStats();
-        statsEl.innerHTML = `<span class="tag-pill tag-pill--olive">已精通 ${formatNumber(s.mastered)}</span>` + `<span class="tag-pill tag-pill--amber">已造 ${formatNumber(s.built)}</span>` + `<span class="tag-pill">${escapeHtml(s.mrLabel)} · 距下段还需 ${formatNumber(s.nextMrRemaining)}</span>`;
-      }
       const rows = mastery.query(state);
       const visible = rows.slice(0, state.limit);
       const summaryEl = rootEl.querySelector("#arsenal-summary");
@@ -2598,25 +3449,37 @@
     }, 160);
     function render() {
       const stats = mastery.getStats();
+      const isTree = state.subtab === "tree";
       rootEl.innerHTML = `
       <section data-view="arsenal">
         <div class="section-rule">
-          <div><span class="section-kicker">ARSENAL &amp; MASTERY CODEX</span><h2>天诺军械库图鉴 · ${formatNumber(stats.total)} 件装备档案</h2></div>
-          <div class="pill-group" id="arsenal-header-stats"></div>
-        </div>
-        <div id="arsenal-groups" class="group-tabs"></div>
-        <div class="filter-strip">
-          <input type="search" class="search-input" id="arsenal-search" value="${escapeHtml(state.search)}" placeholder="搜索中英文装备名、武器类型（如 战甲、步枪、Prime）…">
-          <div class="pill-group" id="arsenal-status-pills">
-            ${STATUS_OPTS.map(([id, lbl]) => `<button type="button" class="filter-pill${state.status === id ? " is-active" : ""}" data-status="${id}">${escapeHtml(lbl)}</button>`).join("")}
+          <div>
+            <span class="section-kicker">ARSENAL &amp; MASTERY CODEX</span>
+            <h2>天诺军械库图鉴 · ${formatNumber(stats.total)} 件装备档案</h2>
           </div>
-          <select class="select-input" id="arsenal-sort" aria-label="排序字段">
-            ${SORT_OPTS.map(([id, lbl]) => `<option value="${id}" ${state.sort === id ? "selected" : ""}>${escapeHtml(lbl)}</option>`).join("")}
-          </select>
-          <button type="button" class="btn btn-sm" id="arsenal-order" data-toggle-order>${state.order === "asc" ? "升序 ↑" : "降序 ↓"}</button>
+          <div class="arsenal-head-right">
+            <div class="arsenal-subtabs" role="tablist" aria-label="军械库视图切换">
+              <button type="button" role="tab" aria-selected="${!isTree}" class="arsenal-subtabs__btn${!isTree ? " is-active" : ""}" data-arsenal-subtab="list">装备清单</button>
+              <button type="button" role="tab" aria-selected="${isTree}" class="arsenal-subtabs__btn${isTree ? " is-active" : ""}" data-arsenal-subtab="tree">武器依赖图</button>
+            </div>
+            <div class="pill-group" id="arsenal-header-stats"></div>
+          </div>
         </div>
-        <p id="arsenal-summary" style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);"></p>
-        <div id="arsenal-results"></div>
+        ${isTree ? '<div id="arsenal-tree-host"></div>' : `
+          <div id="arsenal-groups" class="group-tabs"></div>
+          <div class="filter-strip">
+            <input type="search" class="search-input" id="arsenal-search" value="${escapeHtml(state.search)}" placeholder="搜索中英文装备名、武器类型（如 战甲、步枪、Prime）…">
+            <div class="pill-group" id="arsenal-status-pills">
+              ${STATUS_OPTS.map(([id, lbl]) => `<button type="button" class="filter-pill${state.status === id ? " is-active" : ""}" data-status="${id}">${escapeHtml(lbl)}</button>`).join("")}
+            </div>
+            <select class="select-input" id="arsenal-sort" aria-label="排序字段">
+              ${SORT_OPTS.map(([id, lbl]) => `<option value="${id}" ${state.sort === id ? "selected" : ""}>${escapeHtml(lbl)}</option>`).join("")}
+            </select>
+            <button type="button" class="btn btn-sm" id="arsenal-order" data-toggle-order>${state.order === "asc" ? "升序 ↑" : "降序 ↓"}</button>
+          </div>
+          <p id="arsenal-summary" style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);"></p>
+          <div id="arsenal-results"></div>
+        `}
       </section>`;
       renderResults();
       if (bound)
@@ -2634,6 +3497,17 @@
       });
       rootEl.addEventListener("click", (e) => {
         if (!rootEl.querySelector('[data-view="arsenal"]'))
+          return;
+        const subtabBtn = e.target.closest("[data-arsenal-subtab]");
+        if (subtabBtn) {
+          const nextTab = subtabBtn.dataset.arsenalSubtab;
+          if (nextTab !== state.subtab) {
+            setSubtab(nextTab);
+            render();
+          }
+          return;
+        }
+        if (state.subtab === "tree")
           return;
         const g = e.target.closest("[data-group]");
         if (g) {
@@ -2681,7 +3555,7 @@
         }
       });
     }
-    return { render };
+    return { render, setSubtab };
   }
 
   // src/views/marketView.js
@@ -2960,10 +3834,11 @@
   // src/views/questWeeklyView.js
   var QUEST_STATUSES = [["all", "全部"], ["ready", "可进行"], ["done", "已完成"], ["blocked", "未解锁"]];
   var TIP_CATS = ["all", "MOD 基石", "阿耶精华", "遗物", "交易"];
-  function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, assets, utils, onOpenItem }) {
+  function createQuestWeeklyView({ rootEl, mastery, quests, weekly, news, profile, assets, utils, onOpenItem }) {
     const { escapeHtml, safeUrl, debounce } = utils;
     const qState = { arc: "all", status: "all", search: "" };
     const wState = { tipCat: "all" };
+    let showStarterRef = false;
     let bound = false;
     const findItem = (enName) => {
       const key = String(enName || "").toLowerCase();
@@ -3044,21 +3919,36 @@
         statsEl.innerHTML = `<span class="tag-pill tag-pill--olive">已完成 ${stats.done}/${stats.total}</span>` + `<span class="tag-pill tag-pill--amber">可进行 ${stats.ready}</span><span class="tag-pill">未解锁 ${stats.blocked}</span>`;
       }
       const next = quests.nextMainQuest();
+      const isVeteran = Boolean(profile?.isVeteran?.());
+      const hideGuides = isVeteran || !next;
       const nextEl = rootEl.querySelector("#quest-next-slot");
       if (nextEl) {
-        const wikiHref = safeUrl(next?.wikiZh || next?.wiki);
-        nextEl.innerHTML = next ? `
-        <div class="next-quest-box">
-          <div>
-            <span class="tag-pill tag-pill--terracotta">下一推荐主线</span>
-            <h3 style="margin:6px 0 4px;font-family:var(--font-serif);font-size:19px;">${escapeHtml(next.name)} <small style="font-weight:400;color:var(--ink-muted);">${escapeHtml(next.en || "")}</small></h3>
-            <p style="margin:0;font-size:13px;color:var(--ink-soft);">${escapeHtml(next.desc || "")}</p>
-          </div>
-          <div class="pill-group">
-            <button type="button" class="btn btn-primary" data-quest-toggle="${escapeHtml(next.id)}" data-quest-done="0">完成此主线</button>
-            ${wikiHref ? `<a class="btn" href="${escapeHtml(wikiHref)}" target="_blank" rel="noopener noreferrer">中文 Wiki ↗</a>` : ""}
-          </div>
-        </div>` : '<div class="next-quest-box"><strong>恭喜天诺！当前全部主线系列任务已解锁完成。</strong></div>';
+        if (hideGuides) {
+          nextEl.innerHTML = `
+          <div class="quest-veteran-strip">
+            <span>当前为老仓鼠模式（或主线已推进至最新），已自动隐藏开图引导。</span>
+            <button type="button" class="btn btn-sm" data-toggle-starter-ref>${showStarterRef ? "隐藏开图参考" : "显示开图参考"}</button>
+          </div>`;
+        } else {
+          const wikiHref = safeUrl(next?.wikiZh || next?.wiki);
+          nextEl.innerHTML = `
+          <div class="next-quest-box">
+            <div>
+              <span class="tag-pill tag-pill--terracotta">下一推荐主线</span>
+              <h3 style="margin:6px 0 4px;font-family:var(--font-serif);font-size:19px;">${escapeHtml(next.name)} <small style="font-weight:400;color:var(--ink-muted);">${escapeHtml(next.en || "")}</small></h3>
+              <p style="margin:0;font-size:13px;color:var(--ink-soft);">${escapeHtml(next.desc || "")}</p>
+            </div>
+            <div class="pill-group">
+              <button type="button" class="btn btn-primary" data-quest-toggle="${escapeHtml(next.id)}" data-quest-done="0">完成此主线</button>
+              <button type="button" class="btn" data-complete-all-main>主线已全部做完</button>
+              ${wikiHref ? `<a class="btn" href="${escapeHtml(wikiHref)}" target="_blank" rel="noopener noreferrer">中文 Wiki ↗</a>` : ""}
+            </div>
+          </div>`;
+        }
+      }
+      const starterEl = rootEl.querySelector("#quest-starter-slot");
+      if (starterEl) {
+        starterEl.innerHTML = !hideGuides || showStarterRef ? renderStarterGuidePanel() : "";
       }
       const rows = quests.list(qState);
       listEl.innerHTML = rows.length ? `<div class="quest-grid">${rows.map(renderQuestCard).join("")}</div>` : '<div class="empty-note">当前筛选条件下没有匹配的任务。</div>';
@@ -3076,7 +3966,7 @@
           <div class="pill-group" id="quest-stats-slot"></div>
         </div>
         <div id="quest-next-slot"></div>
-        ${renderStarterGuidePanel()}
+        <div id="quest-starter-slot"></div>
         <div class="filter-strip">
           <input type="search" class="search-input" id="quest-search" value="${escapeHtml(qState.search)}" placeholder="搜索任务名或剧情关键词…">
           <div class="pill-group">${QUEST_STATUSES.map(([id, l]) => `<button type="button" class="filter-pill${qState.status === id ? " is-active" : ""}" data-quest-status="${id}">${escapeHtml(l)}</button>`).join("")}</div>
@@ -3166,6 +4056,17 @@
         if (st) {
           qState.status = st.dataset.questStatus;
           renderQuests();
+          return;
+        }
+        if (e.target.closest("[data-toggle-starter-ref]")) {
+          showStarterRef = !showStarterRef;
+          renderQuestList();
+          return;
+        }
+        if (e.target.closest("[data-complete-all-main]")) {
+          quests.completeAllMainQuests();
+          showStarterRef = false;
+          renderQuestList();
           return;
         }
         const qBtn = e.target.closest("[data-quest-toggle]");
@@ -3574,11 +4475,13 @@
       worldState: container.worldState,
       mastery: container.mastery,
       market: container.market,
+      profile: container.profile,
       assets: container.assets,
       utils: container.utils,
       onNavigate: (channel, opts) => navigate(channel, opts),
       onRefresh: () => handleRefresh(),
-      onOpenArticle: openArticle
+      onOpenArticle: openArticle,
+      onProfileChange: () => renderActiveChannel()
     });
     const frontpageView = createFrontpageView({
       rootEl: viewRoot,
@@ -3588,6 +4491,7 @@
       quests: container.quests,
       weekly: container.weekly,
       news: container.news,
+      profile: container.profile,
       assets: container.assets,
       utils: container.utils,
       onNavigate: (channel, opts) => navigate(channel, opts),
@@ -3597,6 +4501,7 @@
     const arsenalView = createArsenalView({
       rootEl: viewRoot,
       mastery: container.mastery,
+      weaponGraph: container.weaponGraph,
       assets: container.assets,
       utils: container.utils,
       onMasteryChange: () => headerView.updateMrCapsule(),
@@ -3615,6 +4520,7 @@
       quests: container.quests,
       weekly: container.weekly,
       news: container.news,
+      profile: container.profile,
       assets: container.assets,
       utils: container.utils,
       onOpenItem: (itemId) => drawerView.open(itemId)
@@ -3647,6 +4553,8 @@
       activeChannel = channel;
       if (channel === "market" && opts.subtab)
         marketView.setSubtab(opts.subtab);
+      if (channel === "arsenal" && opts.subtab)
+        arsenalView.setSubtab(opts.subtab);
       if (window.location.hash !== `#${channel}`) {
         history.replaceState(null, "", `#${channel}`);
       }

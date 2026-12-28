@@ -30,7 +30,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/ExcaliburPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/ExcaliburPrime.png",
-      "curationRole": "系列门面 · 暖阳入门符号",
+      "curationRole": "初代传奇剑圣",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -45,7 +45,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/GaussPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/GaussPrime.png",
-      "curationRole": "机动爆发人气担当 · Bento 驾驶舱主角",
+      "curationRole": "极速动能爆发",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -60,7 +60,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/WispPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/WispPrime.png",
-      "curationRole": "支援法师人气担当 · 编辑流配卡卡头",
+      "curationRole": "三色储能全能辅助",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -75,7 +75,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/MesaPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/MesaPrime.png",
-      "curationRole": "射击流标杆 · 黄金时刻高对比主体",
+      "curationRole": "自动锁敌双枪爆发",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -90,7 +90,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/SevagothPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/SevagothPrime.png",
-      "curationRole": "新世代 Prime · 典藏馆展示位",
+      "curationRole": "幽影收割爆发",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -105,7 +105,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/OctaviaPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/OctaviaPrime.png",
-      "curationRole": "音乐主题 · 社区卡节奏感",
+      "curationRole": "隐身音律控场",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -120,7 +120,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/VoltPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/VoltPrime.png",
-      "curationRole": "经典新手 Prime · 攻略引路位",
+      "curationRole": "速刷破盾电甲",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -135,7 +135,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/NovaPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/NovaPrime.png",
-      "curationRole": "控场经典 · 百科图鉴左栏",
+      "curationRole": "加速减速控场",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -150,7 +150,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/SarynPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/SarynPrime.png",
-      "curationRole": "范围清场热门 · 行情人气榜",
+      "curationRole": "孢子大范围清图",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -165,7 +165,7 @@
       "prime": true,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/KhoraPrime.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/KhoraPrime.png",
-      "curationRole": "资源刷取核心 · 每周必做关联",
+      "curationRole": "双倍掉落资源核心",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -180,7 +180,7 @@
       "prime": false,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/Pagemaster.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/Pagemaster.png",
-      "curationRole": "版本新星（数据内码名 Pagemaster）",
+      "curationRole": "超宏防护与法典输出",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -195,7 +195,7 @@
       "prime": false,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/PaxDuviricus.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/PaxDuviricus.png",
-      "curationRole": "双衍王境主题（数据内码名 PaxDuviricus）",
+      "curationRole": "重击暴击近战核心",
       "verified": {
         "status": 200,
         "mime": "image/png"
@@ -210,7 +210,7 @@
       "prime": false,
       "url": "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/img/Torid.png",
       "fallbackUrl": "https://cdn.warframestat.us/img/Torid.png",
-      "curationRole": "感染系热门主武 · 武器画像位",
+      "curationRole": "灵化光束清图主武",
       "verified": {
         "status": 200,
         "mime": "image/png"

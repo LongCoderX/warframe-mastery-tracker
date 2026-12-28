@@ -10,7 +10,7 @@ const NEWS_RAW_URL = 'https://raw.githubusercontent.com/LongCoderX/warframe-mast
 const NEWS_SRC_LABEL = { 'official-zh': '官方中文', 'solrelay-zh': '站内中译', 'auto-zh': '自动中译' };
 
 export function createFrontpageView({
-  rootEl, worldState, mastery, market, quests, weekly, news, assets, utils, onNavigate, onOpenItem, onOpenArticle,
+  rootEl, worldState, mastery, market, quests, weekly, news, profile, assets, utils, onNavigate, onOpenItem, onOpenArticle,
 }) {
   const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
   let newsArchiveOpen = false;
@@ -168,6 +168,37 @@ export function createFrontpageView({
       ...pickWeapons.map((w) => `<button type="button" class="mini-gear-btn" data-open-item="${escapeHtml(w.item?.id || '')}">武 · ${escapeHtml(w.name)}</button>`),
     ].join('');
 
+    const isVeteran = Boolean(profile?.isVeteran?.());
+    const hideQuestPrompts = isVeteran || !nextQuest;
+    const weeklySnap = weekly.getSnapshot();
+    const thirdPickCardHtml = hideQuestPrompts
+      ? `
+              <article class="paper-card pick-card">
+                <div class="pick-card__head">
+                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon('solrelay-mark'))}" alt="老仓鼠终局速览">
+                  <div>
+                    <span class="tag-pill tag-pill--olive">${isVeteran ? '老仓鼠 · 终局工具' : '主线已追平'}</span>
+                    <h4>本周必做 <span data-endgame-weekly-count>${weeklySnap.completed}/${weeklySnap.total}</span> · 武器依赖与赏金监控</h4>
+                  </div>
+                </div>
+                <p>无需重复查看开图主线：直达武器制作依赖图防误卖材料、监控平原阿耶精华赏金或核对本周高阶周常。</p>
+                <div class="pick-card__foot pick-card__foot--actions">
+                  <button type="button" class="btn btn-sm btn-amber" data-goto="arsenal" data-subtab="tree">武器依赖图 →</button>
+                  <button type="button" class="btn btn-sm" data-goto="bounties">平原赏金 →</button>
+                  <button type="button" class="btn btn-sm" data-goto="weekly">周常清单 →</button>
+                </div>
+              </article>`
+      : `
+              <article class="paper-card pick-card">
+                <div class="pick-card__head">
+                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon('solrelay-mark'))}" alt="萌新开图主线优先">
+                  <div><span class="tag-pill tag-pill--olive">萌新开图 · 主线优先</span><h4>优先推主线：${escapeHtml(nextQuest.name)}</h4></div>
+                </div>
+                <p>沿星球接合点直推主线（尽早加满研氏族、提前备航道星舰与虚空锐将）。建议搭配高生存战甲 + 主力输出武器平稳开荒：</p>
+                <div class="mini-gear-row">${gearButtonsHtml}</div>
+                <div class="pick-card__foot"><span>任务进度 ${qStats.done}/${qStats.total}</span><button type="button" class="btn btn-sm" data-goto="quests">开图攻略 →</button></div>
+              </article>`;
+
     rootEl.innerHTML = `
       <div class="frontpage-grid">
         <div class="frontpage-lead">
@@ -212,15 +243,7 @@ export function createFrontpageView({
                 <p>${baroCopy}</p>
                 <div class="pick-card__foot"><span>${escapeHtml(baroLoc)}</span><button type="button" class="btn btn-sm" data-goto="market" data-subtab="${baroAway ? 'junk' : 'baro'}">${baroAway ? '看金垃圾 →' : '进入比价 →'}</button></div>
               </article>
-              <article class="paper-card pick-card">
-                <div class="pick-card__head">
-                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon('solrelay-mark'))}" alt="萌新开图主线优先">
-                  <div><span class="tag-pill tag-pill--olive">萌新开图 · 主线优先</span><h4>${nextQuest ? `优先推主线：${escapeHtml(nextQuest.name)}` : '主线已全部达成'}</h4></div>
-                </div>
-                <p>沿星球接合点直推主线（尽早加满研氏族、提前备航道星舰与虚空锐将）。建议搭配高生存战甲 + 主力输出武器平稳开荒：</p>
-                <div class="mini-gear-row">${gearButtonsHtml}</div>
-                <div class="pick-card__foot"><span>任务进度 ${qStats.done}/${qStats.total}</span><button type="button" class="btn btn-sm" data-goto="quests">开图攻略 →</button></div>
-              </article>
+              ${thirdPickCardHtml}
             </div>
           </section>
 
@@ -278,6 +301,11 @@ export function createFrontpageView({
       weekly.toggle(cb.dataset.weeklyId);
       const b = rootEl.querySelector('#frontpage-weekly-box');
       if (b) b.innerHTML = renderWeeklyMini();
+      const countEl = rootEl.querySelector('[data-endgame-weekly-count]');
+      if (countEl) {
+        const snap = weekly.getSnapshot();
+        countEl.textContent = `${snap.completed}/${snap.total}`;
+      }
     });
   }
 
