@@ -4,9 +4,9 @@
   "rawUrl": "https://raw.githubusercontent.com/LongCoderX/warframe-mastery-tracker/main/news/official-zh.json",
   "pagesUrl": "https://longcoderx.github.io/warframe-mastery-tracker/news/official-zh.json",
   "license": "CC-BY-4.0 (original announcements copyright Digital Extremes)",
-  "fetchedAt": "2026-12-28T03:38:36Z",
+  "fetchedAt": "2026-12-28T12:38:59Z",
   "source": "warframe-official-zh-open",
-  "count": 22,
+  "count": 21,
   "items": [
     {
       "id": "6b2ac94493350d3dc90a2d03",
@@ -259,20 +259,6 @@
       "articlePath": "news/articles/6b197bfa30673fec170879c8.md",
       "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b197bfa30673fec170879c8.md",
       "contentMd": "## 《Tau》更新 45.0.0 完整更新日志（核心导览）\n\n> 发布日期：2026-12-09 · 主线大型更新（Mainline Update）\n\n《更新 45：Tau》是《Warframe》自《更新 44》以来的主线大型更新，正式开启除始源星系外的第二张完整星图。\n\n### 下载体积与剧透礼仪\n- **PC DirectX 11**：约 `4.37 GB`\n- **PC DirectX 12**：约 `4.95 GB`\n- 请尊重尚未通关剧情的 Tenno，尽量避免在公共频道剧透《Tau》系列任务内容。\n\n### 全新电影级主线任务：《Tau》\n- **前置要求**：完成此前全部主线任务，包括《Tau 序章》三章（Lua、Vessel、Eris Mortem），即可在资料库开启。\n- **流程时长**：约 **2 小时**（任务进行期间仍可随时访问其他常规游戏内容）。\n\n### 版本更新全目录一览\n\n- **全新星图 · Tau 星系**：\n  - **熔城（Fornax）**：三大中枢（终绽休息室 Lastbloom Lounge、Manifold 90-BF、Elder Rustgarden）、熔城联盟声望、《熔城线报》、黑雨机制、新阵营「熔城溺亡者」、赏金与波陶卡牌小游戏、刺杀 Boss（Jeldrin & Zoff）。\n  - **佩里塔（Perita）**：World-Seeder Oasis 中枢、Cleaving Glaive 集团、新阵营 Sump Dazannah、沙暴生存 / 车队防御 / 远古巨牙刺杀等全新节点。\n  - **Tau 钢铁之路** 与 **Tau 全能裂缝**。\n- **全新战甲与武器**：新战甲 **Brysko**、主武器霰弹枪 **万噩（Vondar）**、近战拳套 **阴晴（Rain & Shine）**、拐刃 **达博姆（Dabormu）**，以及 **Kullervo Prime Access**。\n- **战斗与配卡系统升级**：Tau 伤害扩展（**撕裂 / 穿骨 / 拘束**新复合伤害类型）、物理伤害（IPS）MOD 重制、全新 MOD / 赋能 / 战甲集团强化卡。\n- **其他新增**：TennoGen Tau、全新组合包、全新荣誉徽章、新音乐碎片与大量性能优化及 Bug 修复。\n\n> 完整英文逐条数值变更与细项清单约 11 万字符，可点击下方「查看官方原文」查阅官网完整补丁日志。"
-    },
-    {
-      "id": "6b17155f6637cead0a037ac2",
-      "date": "2026-12-07",
-      "publishedAt": "2026-12-07T20:15:00Z",
-      "tag": "官方社区",
-      "title": "2027 冬季道场展示大赛作品征集开启！",
-      "enTitle": "Submit Your Dojo to the Winter 2027 Showcase!",
-      "summary": "氏族建筑师现可前往官方论坛提交道场作品参与 2027 冬季道场精选展示。",
-      "url": "https://forums.warframe.com/topic/1533385-dojo-showcase-winter-2027/",
-      "translationSource": "solrelay-zh",
-      "articlePath": "news/articles/6b17155f6637cead0a037ac2.md",
-      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b17155f6637cead0a037ac2.md",
-      "contentMd": "## 2027 冬季道场展示大赛作品征集开启！\n\n> 发布日期：2026-12-07 · 官方社区活动\n\nDigital Extremes 开启 **2027 冬季道场展示大赛（Winter 2027 Featured Dojo Contest）** 作品征集！\n\n### 参与须知\n\n- 各氏族的道场建筑师可前往官方论坛活动贴提交自己氏族的精选道场截图或视频展示。\n- 获选氏族的道场将登上星图**精选道场**展示位，供全服 Tenno 参观游览，并获得氏族奖杯与奖励。\n- 具体投稿截止日期、参赛分级规则与格式要求请查看官方论坛活动原帖。"
     },
     {
       "id": "6b12ecf14cfb20a8b10dd537",
