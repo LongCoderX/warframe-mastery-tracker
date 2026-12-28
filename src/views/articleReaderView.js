@@ -2,6 +2,7 @@ const SRC_LABEL = {
   'official-zh': '官方中文原文',
   'solrelay-zh': '站内中文译文',
   'auto-zh': '自动中文译文',
+  'editorial-guide': '编辑精选攻略',
 };
 
 function formatInline(raw, escapeHtml, safeUrl) {
@@ -109,6 +110,8 @@ export function createArticleReaderView({ rootEl, utils }) {
 
     const hasPrev = currentIndex > 0;
     const hasNext = currentIndex < currentList.length - 1;
+    const hasExternalLinks = Boolean(githubHref || officialHref);
+    const metaStamp = [item.date, item.readTime].filter(Boolean).join(' · ');
 
     rootEl.innerHTML = `
       <div class="reader-backdrop" data-reader-close></div>
@@ -118,7 +121,8 @@ export function createArticleReaderView({ rootEl, utils }) {
             <div class="reader-badges">
               <span class="tag-pill tag-pill--amber">${escapeHtml(item.tag || '官方公告')}</span>
               <span class="tag-pill tag-pill--olive">${escapeHtml(srcLabel)}</span>
-              ${item.date ? `<span class="reader-date">${escapeHtml(item.date)}</span>` : ''}
+              ${item.audienceLabel ? `<span class="tag-pill">${escapeHtml(item.audienceLabel)}</span>` : ''}
+              ${metaStamp ? `<span class="reader-date">${escapeHtml(metaStamp)}</span>` : ''}
             </div>
             <h2 class="reader-title">${escapeHtml(item.title)}</h2>
             ${item.enTitle && item.enTitle !== item.title ? `<p class="reader-en">${escapeHtml(item.enTitle)}</p>` : ''}
@@ -133,10 +137,12 @@ export function createArticleReaderView({ rootEl, utils }) {
             <button type="button" class="btn btn-sm" data-reader-step="-1" ${hasPrev ? '' : 'disabled'}>← 上一篇</button>
             <button type="button" class="btn btn-sm" data-reader-step="1" ${hasNext ? '' : 'disabled'}>下一篇 →</button>
           </div>
-          <div class="pill-group">
-            ${githubHref ? `<a class="btn btn-sm" href="${escapeHtml(githubHref)}" target="_blank" rel="noopener noreferrer">GitHub 原档 (.md) ↗</a>` : ''}
-            ${officialHref ? `<a class="btn btn-sm btn-amber" href="${escapeHtml(officialHref)}" target="_blank" rel="noopener noreferrer">官方原文 ↗</a>` : ''}
-          </div>
+          ${hasExternalLinks ? `
+            <div class="pill-group">
+              ${githubHref ? `<a class="btn btn-sm" href="${escapeHtml(githubHref)}" target="_blank" rel="noopener noreferrer">GitHub 原档 (.md) ↗</a>` : ''}
+              ${officialHref ? `<a class="btn btn-sm btn-amber" href="${escapeHtml(officialHref)}" target="_blank" rel="noopener noreferrer">官方原文 ↗</a>` : ''}
+            </div>
+          ` : `<span class="reader-date">第 ${currentIndex + 1} / ${currentList.length} 篇</span>`}
         </footer>
       </article>
     `;

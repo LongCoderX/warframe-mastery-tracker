@@ -12,12 +12,13 @@ const NEWS_RAW_URL = 'https://raw.githubusercontent.com/LongCoderX/warframe-mast
 const NEWS_SRC_LABEL = { 'official-zh': '官方中文', 'solrelay-zh': '站内中译', 'auto-zh': '自动中译' };
 
 export function createFrontpageView({
-  rootEl, worldState, mastery, market, quests, weekly, news, profile, assets, utils, onNavigate, onOpenItem, onOpenArticle,
+  rootEl, worldState, mastery, weekly, news, profile, assets, utils, onNavigate, onOpenItem, onOpenArticle, onOpenGuide,
 }) {
   const { escapeHtml, safeUrl, formatCountdown, formatNumber } = utils;
   let newsArchiveOpen = false;
   let newsTagFilter = 'all';
   let weeklyCat = 'all';
+  let showAllGuides = false;
   let latestOfficialNews = [];
   let bound = false;
 
@@ -26,8 +27,70 @@ export function createFrontpageView({
     return mastery.items.find((it) => String(it.name || '').toLowerCase() === key || String(it.en || '').toLowerCase() === key);
   };
 
+  function attachFallbacks(scope) {
+    scope?.querySelectorAll('img[data-fb-img]').forEach((img) => {
+      assets.attachFallback(img, { name: img.dataset.fbName, img: img.dataset.fbImg });
+    });
+  }
+
   function renderWeeklyMini() {
     return renderMiniWeeklyPanel(weekly.getSnapshot(), { activeCat: weeklyCat, escapeHtml });
+  }
+
+  function renderEditorialGuides() {
+    const allGuides = news.getEditorialGuides() || [];
+    const activeAudience = profile?.isVeteran?.() ? 'veteran' : 'newbie';
+    const visibleGuides = showAllGuides
+      ? [
+          ...allGuides.filter((g) => g.audience === activeAudience),
+          ...allGuides.filter((g) => g.audience !== activeAudience),
+        ]
+      : allGuides.filter((g) => g.audience === activeAudience);
+
+    const cardsHtml = visibleGuides.map((g, idx) => {
+      const matched = g.thumbItem ? findItem(g.thumbItem) : null;
+      const thumbSrc = matched
+        ? assets.resolveItemIcon(matched)
+        : assets.resolveIcon(g.thumbIcon || 'solrelay-mark');
+      const fbAttrs = matched
+        ? ` data-fb-name="${escapeHtml(matched.name)}" data-fb-img="${escapeHtml(matched.img || '')}"`
+        : '';
+      const tagClass = idx % 2 === 0 ? 'tag-pill--terracotta' : 'tag-pill--amber';
+      const chipsHtml = (g.highlights || []).length
+        ? `<div class="guide-card__highlights">${g.highlights.map((h) => `<span class="guide-chip">${escapeHtml(h)}</span>`).join('')}</div>`
+        : '';
+
+      return `
+        <article class="paper-card pick-card guide-card" data-open-guide="${escapeHtml(g.id)}" tabindex="0" role="button" aria-label="阅读攻略：${escapeHtml(g.title)}">
+          <div class="pick-card__head">
+            <img class="pick-card__thumb" src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(g.title)}"${fbAttrs}>
+            <div class="guide-card__title-wrap">
+              <div class="guide-card__tags">
+                <span class="tag-pill ${tagClass}">${escapeHtml(g.tag || '打法攻略')}</span>
+                ${g.audienceLabel ? `<span class="tag-pill tag-pill--olive">${escapeHtml(g.audienceLabel)}</span>` : ''}
+              </div>
+              <h4>${escapeHtml(g.title)}</h4>
+            </div>
+          </div>
+          <p>${escapeHtml(g.summary || '')}</p>
+          ${chipsHtml}
+          <div class="pick-card__foot">
+            <span class="guide-card__meta">${escapeHtml(g.readTime || '约 3 分钟')}</span>
+            <button type="button" class="btn btn-sm btn-amber" data-open-guide="${escapeHtml(g.id)}">阅读攻略 →</button>
+          </div>
+        </article>`;
+    }).join('');
+
+    return `
+      <div class="section-rule">
+        <div>
+          <span class="section-kicker">EDITORS' PICKS</span>
+          <h3>编辑精选专栏</h3>
+          <p class="section-sub">深度打法、毕业配卡公式与高效农场攻略 · 点击卡片站内阅读全文</p>
+        </div>
+        <button type="button" class="btn btn-sm" data-toggle-all-guides>${showAllGuides ? '仅看当前阶段 (3) ▴' : `全部打法攻略 (${allGuides.length}) ▾`}</button>
+      </div>
+      <div class="picks-grid">${cardsHtml}</div>`;
   }
 
   function renderNewsArchive() {
@@ -92,16 +155,8 @@ export function createFrontpageView({
       date: brief.updatedAt,
       tag: '官方公告',
     };
-    const leadNewsHref = safeUrl(leadNews.url) || 'https://www.warframe.com/news';
     const subNews = officialNews.slice(1, 4);
-    const leadBuild = news.getPopularBuilds()[1] || news.getPopularBuilds()[0];
-    const baro = market.getBaroSnapshot();
-    const baroCmp = market.compareBaro(baro, { auto: true });
-    const bestBaro = baroCmp.rows.filter((r) => r.conclusion === 'coin' && r.savings != null).sort((a, b) => b.savings - a.savings)[0];
-    const nextQuest = quests.nextMainQuest();
-    const qStats = quests.getStats();
     const cycles = worldState.computeCycles();
-    const buildItem = findItem(leadBuild?.frame);
     const spotlights = assets.getFeaturedItems().map((fi) => ({ fi, matched: findItem(fi.name) })).filter((x) => x.matched).slice(0, 4);
 
     const hlHtml = subNews.map((item) => {
@@ -138,64 +193,6 @@ export function createFrontpageView({
         <span><strong>${escapeHtml(matched.name)}</strong><span>${escapeHtml(fi.curationRole || fi.type)}</span></span>
       </button>`).join('');
 
-    const RELAY_ZH = {
-      'Larunda Relay (Mercury)': '水星 · 拉伦达中继站',
-      'Strata Relay (Earth)': '地球 · 斯特拉塔中继站',
-      'Kronia Relay (Saturn)': '土星 · 克罗尼亚中继站',
-      'Orcus Relay (Pluto)': '冥王星 · 奥克斯中继站',
-      'Vesper Relay (Venus)': '金星 · 维斯珀中继站',
-    };
-    const baroLoc = RELAY_ZH[baro?.location] || baro?.location || '虚空中继站';
-    const actMs = baro?.activation ? Date.parse(baro.activation) - Date.now() : NaN;
-    const baroAway = !baro?.active && !(baro?.inventory || []).length;
-    const baroHeadline = baroAway
-      ? (Number.isFinite(actMs) && actMs > 0 ? `返航倒计时 ${formatCountdown(actMs / 1000)}` : '巴罗筹备返航中')
-      : `${baroCmp.summary.coin} 件可交易币买更省`;
-    const baroCopy = bestBaro
-      ? `首推可交易「${escapeHtml(bestBaro.zh || bestBaro.en)}」：按建议汇率（${formatNumber(baroCmp.rate, 2)} 币/p）折合 ${formatNumber(bestBaro.coinCost, 1)}p，较市价省 ${formatNumber(bestBaro.savings, 1)}p。`
-      : baroAway
-        ? `虚空商人目前尚未抵达，下期将现身「${escapeHtml(baroLoc)}」。离港期间可先刷虚空裂缝或囤低价金垃圾备好杜卡德。`
-        : `共收录 ${formatNumber(baroCmp.summary.tradable)} 件可交易奸商商品，支持自定义汇率直达 WFM 中文站比价。`;
-
-    const starterGuide = news.getBeginnerGuide();
-    const pickFrames = (starterGuide?.starterFrames || []).slice(0, 2).map((f) => ({ ...f, item: findItem(f.en) }));
-    const pickWeapons = (starterGuide?.starterWeapons || []).slice(0, 3).map((w) => ({ ...w, item: findItem(w.en) }));
-    const gearButtonsHtml = [
-      ...pickFrames.map((f) => `<button type="button" class="mini-gear-btn" data-open-item="${escapeHtml(f.item?.id || '')}">甲 · ${escapeHtml(f.name)}</button>`),
-      ...pickWeapons.map((w) => `<button type="button" class="mini-gear-btn" data-open-item="${escapeHtml(w.item?.id || '')}">武 · ${escapeHtml(w.name)}</button>`),
-    ].join('');
-
-    const isVeteran = Boolean(profile?.isVeteran?.());
-    const hideQuestPrompts = isVeteran || !nextQuest;
-    const weeklySnap = weekly.getSnapshot();
-    const thirdPickCardHtml = hideQuestPrompts
-      ? `
-              <article class="paper-card pick-card">
-                <div class="pick-card__head">
-                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon('solrelay-mark'))}" alt="老仓鼠终局速览">
-                  <div>
-                    <span class="tag-pill tag-pill--olive">${isVeteran ? '老仓鼠 · 终局工具' : '主线已追平'}</span>
-                    <h4>本周必做 <span data-endgame-weekly-count>${weeklySnap.completed}/${weeklySnap.total}</span> · 武器依赖与赏金监控</h4>
-                  </div>
-                </div>
-                <p>无需重复查看开图主线：直达武器制作依赖图防误卖材料、监控平原阿耶精华赏金或核对本周高阶周常。</p>
-                <div class="pick-card__foot pick-card__foot--actions">
-                  <button type="button" class="btn btn-sm btn-amber" data-goto="arsenal" data-subtab="tree">武器依赖图 →</button>
-                  <button type="button" class="btn btn-sm" data-goto="bounties">平原赏金 →</button>
-                  <button type="button" class="btn btn-sm" data-goto="weekly">周常清单 →</button>
-                </div>
-              </article>`
-      : `
-              <article class="paper-card pick-card">
-                <div class="pick-card__head">
-                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon('solrelay-mark'))}" alt="萌新开图主线优先">
-                  <div><span class="tag-pill tag-pill--olive">萌新开图 · 主线优先</span><h4>优先推主线：${escapeHtml(nextQuest.name)}</h4></div>
-                </div>
-                <p>沿星球接合点直推主线（尽早加满研氏族、提前备航道星舰与虚空锐将）。建议搭配高生存战甲 + 主力输出武器平稳开荒：</p>
-                <div class="mini-gear-row">${gearButtonsHtml}</div>
-                <div class="pick-card__foot"><span>任务进度 ${qStats.done}/${qStats.total}</span><button type="button" class="btn btn-sm" data-goto="quests">开图攻略 →</button></div>
-              </article>`;
-
     rootEl.innerHTML = `
       <div class="frontpage-grid">
         <div class="frontpage-lead">
@@ -218,31 +215,7 @@ export function createFrontpageView({
           </article>
           <div id="frontpage-news-archive">${renderNewsArchive()}</div>
 
-          <section>
-            <div class="section-rule">
-              <div><span class="section-kicker">EDITORS' PICKS</span><h3>编辑精选专栏</h3></div>
-              <span style="font-size:12px;color:var(--ink-muted);">每日严选配卡、虚空商队与星图进度指南</span>
-            </div>
-            <div class="picks-grid">
-              <article class="paper-card pick-card">
-                <div class="pick-card__head">
-                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveItemIcon(buildItem || { img: 'WispPrime.png' }))}" alt="${escapeHtml(leadBuild?.frame || 'Wisp Prime')}" data-fb-name="${escapeHtml(leadBuild?.frame || '')}" data-fb-img="${escapeHtml(buildItem?.img || 'WispPrime.png')}">
-                  <div><span class="tag-pill tag-pill--amber">热门配卡</span><h4>${escapeHtml(leadBuild?.frame || 'Wisp Prime')} · ${escapeHtml(leadBuild?.role || '')}</h4></div>
-                </div>
-                <p>${escapeHtml(leadBuild?.playstyle || '')}</p>
-                <div class="pick-card__foot"><span>核心 MOD ${(leadBuild?.mods || []).length} 张</span><button type="button" class="btn btn-sm" data-goto="weekly">完整配卡 →</button></div>
-              </article>
-              <article class="paper-card pick-card">
-                <div class="pick-card__head">
-                  <img class="pick-card__thumb" src="${escapeHtml(assets.resolveIcon('baro-prism'))}" alt="巴罗奸商">
-                  <div><span class="tag-pill tag-pill--terracotta">巴罗速递</span><h4>${escapeHtml(baroHeadline)}</h4></div>
-                </div>
-                <p>${baroCopy}</p>
-                <div class="pick-card__foot"><span>${escapeHtml(baroLoc)}</span><button type="button" class="btn btn-sm" data-goto="market" data-subtab="${baroAway ? 'junk' : 'baro'}">${baroAway ? '看金垃圾 →' : '进入比价 →'}</button></div>
-              </article>
-              ${thirdPickCardHtml}
-            </div>
-          </section>
+          <section id="frontpage-guides-section">${renderEditorialGuides()}</section>
 
           <section>
             <div class="section-rule">
@@ -262,9 +235,7 @@ export function createFrontpageView({
         </aside>
       </div>`;
 
-    rootEl.querySelectorAll('img[data-fb-img]').forEach((img) => {
-      assets.attachFallback(img, { name: img.dataset.fbName, img: img.dataset.fbImg });
-    });
+    attachFallbacks(rootEl);
 
     if (bound) return;
     bound = true;
@@ -276,11 +247,22 @@ export function createFrontpageView({
       if (o?.dataset.openItem) { onOpenItem?.(o.dataset.openItem); return; }
       const n = e.target.closest('[data-open-news]');
       if (n?.dataset.openNews) { onOpenArticle?.(n.dataset.openNews); return; }
+      const guideEl = e.target.closest('[data-open-guide]');
+      if (guideEl?.dataset.openGuide) { onOpenGuide?.(guideEl.dataset.openGuide); return; }
+      if (e.target.closest('[data-toggle-all-guides]')) {
+        showAllGuides = !showAllGuides;
+        const box = rootEl.querySelector('#frontpage-guides-section');
+        if (box) {
+          box.innerHTML = renderEditorialGuides();
+          attachFallbacks(box);
+        }
+        return;
+      }
       if (e.target.closest('[data-toggle-news-archive]')) {
         newsArchiveOpen = !newsArchiveOpen;
         const box = rootEl.querySelector('#frontpage-news-archive');
         if (box) box.innerHTML = renderNewsArchive();
-        const btn = rootEl.querySelector('.hero-action-btn');
+        const btn = rootEl.querySelector('[data-toggle-news-archive]');
         if (btn) btn.textContent = newsArchiveOpen ? '收起公告归档 ▴' : `全部官方公告 (${latestOfficialNews.length}) ▾`;
         return;
       }
@@ -298,6 +280,13 @@ export function createFrontpageView({
         if (box) box.innerHTML = renderWeeklyMini();
       }
     });
+    rootEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest('.guide-card[data-open-guide]');
+      if (!card || e.target.closest('button')) return;
+      e.preventDefault();
+      onOpenGuide?.(card.dataset.openGuide);
+    });
     rootEl.addEventListener('change', (e) => {
       if (!rootEl.querySelector('.frontpage-grid')) return;
       const cb = e.target.closest('input[data-weekly-id]');
@@ -305,11 +294,6 @@ export function createFrontpageView({
       weekly.toggle(cb.dataset.weeklyId);
       const b = rootEl.querySelector('#frontpage-weekly-box');
       if (b) b.innerHTML = renderWeeklyMini();
-      const countEl = rootEl.querySelector('[data-endgame-weekly-count]');
-      if (countEl) {
-        const snap = weekly.getSnapshot();
-        countEl.textContent = `${snap.completed}/${snap.total}`;
-      }
     });
   }
 

@@ -58,6 +58,8 @@ async function bootstrap() {
     readerView.open(articleId, list);
   };
 
+  const openGuide = (guideId) => readerView.open(guideId, container.news.getEditorialGuides());
+
   const headerView = createHeaderTickerView({
     tickerEl,
     mastheadEl,
@@ -77,8 +79,6 @@ async function bootstrap() {
     rootEl: viewRoot,
     worldState: container.worldState,
     mastery: container.mastery,
-    market: container.market,
-    quests: container.quests,
     weekly: container.weekly,
     news: container.news,
     profile: container.profile,
@@ -87,6 +87,7 @@ async function bootstrap() {
     onNavigate: (channel, opts) => navigate(channel, opts),
     onOpenItem: (itemId) => drawerView.open(itemId),
     onOpenArticle: openArticle,
+    onOpenGuide: openGuide,
   });
 
   const arsenalView = createArsenalView({
