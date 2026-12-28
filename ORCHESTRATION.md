@@ -22,6 +22,7 @@
 2. **快捷派发**：使用 `./team/dispatch.sh <role-id> <slug> <spec-file> [run-id]` 即可自动套用对应角色的 Agent / Model / Effort 启动 Orca Worker。
 3. **并行波次**：每波最多并行 3–4 个互不冲突的 Worker；派发后主会话结束回合，等待 Orca 事件唤醒（严禁轮询）。
 4. **独立审核**：实施完成后由「测试/审核验证」与「安全检测」介入审查；架构师合入 `main` 并完成 Orca 浏览器视觉验收。
+5. **只派活不越界 & 用完即删**：架构师不直接手写实现代码（含后续迭代与修复，均派给对应角色 Worker）；每次合入或废弃子分支后，立即执行 `orca orchestration worker-release` 与 `orca worktree rm --force --delete-branch` 清理终端、子 worktree 与临时分支，严禁残留空转 worker。
 
 ## 3. 核心工程纪律
 
