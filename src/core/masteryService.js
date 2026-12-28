@@ -4,14 +4,14 @@ const a = String(left.en || left.name || '').toLowerCase(); const b = String(rig
 if (a > b) return 1; return 0; } function compareValues(left, right, key) {
 if (key === 'name') return String(left.name || '').localeCompare(String(right.name || ''), 'zh-CN');
 return Number(left[key] || 0) - Number(right[key] || 0); } export class MasteryService { constructor({ storage, items = [], groups = [] } = {}) {
-this.storage = storage; this._v = 0; this._cache = new Map(); this._stats = null; this._groupStats = null; this.states = this._load();
-this.setCatalog(items, groups); } setCatalog(items = [], groups = []) { this.items = Array.isArray(items) ? items : [];
+this.storage = storage; this._v = 0; this._cache = new Map(); this._stats = null; this._groupStats = null; this.states = {};
+this.setCatalog(items, groups); this.states = this._load(); } setCatalog(items = [], groups = []) { this.items = Array.isArray(items) ? items : [];
 this.groups = Array.isArray(groups) ? groups : []; this.byId = new Map(this.items.map((item) => [item.id, item]));
 this.groupOrder = new Map(this.groups.map((group, index) => [group.k, index])); if (this.states) this._prune(); this._invalidate();
 this._used = new Map(); for (const item of this.items) { for (const dep of item.deps || []) { const entry = this._used.get(dep[0]) || [];
 entry.push({ item, count: dep[1] || 1 }); this._used.set(dep[0], entry); } } } _load() { const stored = this.storage?.get?.(STORAGE_KEY, {}) || {};
 const source = stored.states && typeof stored.states === 'object' ? stored.states : stored; const states = {};
-for (const [id, value] of Object.entries(source)) { if (this.byId.has(id) && VALID_STATES.has(Number(value))) states[id] = Number(value); }
+for (const [id, value] of Object.entries(source)) { if (!BLOCKED_KEYS.has(id) && this.byId.has(id) && VALID_STATES.has(Number(value))) states[id] = Number(value); }
 return states; } _prune() { for (const id of Object.keys(this.states)) { if (!this.byId.has(id)) delete this.states[id]; } } _save() {
 return this.storage?.set?.(STORAGE_KEY, { version: 1, states: this.states }) ?? false; } _invalidate() { this._v += 1; this._cache.clear();
 this._stats = null; this._groupStats = null; } getState(id) { return this.states[id] || 0; } setState(id, state) { const value = Number(state);
