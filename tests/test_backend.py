@@ -168,5 +168,10 @@ class BountiesServiceTests(unittest.TestCase):
         job = res["plains"][0]["jobs"][0]
         self.assertEqual(job["titleZh"], "破坏赏金")
         self.assertEqual([r["zh"] for r in job["rewards"]], ["阿耶精华", "50 内融核心"])
+class MasteryReloadRegressionTests(unittest.TestCase):
+    def test_persisted_state_reloads_and_sanitizes(self) -> None:
+        node = __import__("shutil").which("node")
+        if not node: self.skipTest("node not installed")
+        js = "import {MasteryService} from './src/core/masteryService.js'; const s=new MasteryService({storage:{get:()=>({version:1,states:{'/a':1,'/b':2,'/x':1,'/bad':9,'__proto__':1}}),set:()=>true},items:[{id:'/a',points:2500},{id:'/b',points:5000}],groups:[]}); const g=s.getStats(); if(s.getState('/a')!==1||s.getState('/b')!==2||s.getState('/x')!==0||g.built!==2||g.mastered!==1||g.masteryPoints!==5000||Object.keys(s.states).length!==2) process.exit(1);"; p = __import__("subprocess").run([node, "--input-type=module", "-e", js], cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True); self.assertEqual(p.returncode, 0, p.stderr[:300])
 if __name__ == "__main__":
     unittest.main()
