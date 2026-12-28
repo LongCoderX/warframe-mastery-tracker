@@ -1,4 +1,4 @@
-from __future__ import annotations; import datetime as dt; import json; import tempfile; import unittest; from pathlib import Path; from unittest.mock import Mock; from backend.cache import DiskCacheStore; from backend.config import AppConfig; from backend.http_handler import is_forbidden_path; from backend.market_service import JunkMarketService; from backend.worldstate_service import WorldStateService
+from __future__ import annotations; import datetime as dt; import json; import tempfile; import unittest; from pathlib import Path; from unittest.mock import Mock; from backend.cache import DiskCacheStore; from backend.config import AppConfig; from backend.bounties_service import REWARD_TERM_ZH; from backend.http_handler import is_forbidden_path; from backend.market_service import JunkMarketService; from backend.worldstate_service import WorldStateService
 class FakeClock:
     def __init__(self, now: float = 1_000.0) -> None:
         self.now = now
@@ -152,8 +152,7 @@ class BountiesServiceTests(unittest.TestCase):
         from backend.bounties_service import BountiesService, translate_reward
         self.assertEqual(translate_reward("Aya", {}), "阿耶精华")
         self.assertEqual(translate_reward("Axi A25 Relic", {}), "后纪 A25 遗物")
-        self.assertEqual(translate_reward("Gara Chassis Blueprint", {}), "Gara 机体蓝图")
-        self.assertEqual(translate_reward("2X Familial Debt-Bond", {}), "2× 家族债券")
+        self.assertEqual(translate_reward("Gara Chassis Blueprint", {}), "Gara 机体蓝图"); self.assertEqual(translate_reward("2X Familial Debt-Bond", {}), "2× 家族债务债券")
         config = AppConfig.from_root()
         catalog_repo = Mock()
         catalog_repo.load_catalog.return_value = []
@@ -163,11 +162,12 @@ class BountiesServiceTests(unittest.TestCase):
         http.get_json.return_value = [{"syndicateKey": "Ostrons", "expiry": "2026-12-27T14:30:00Z", "jobs": [{"type": "Sabotage Bounty", "enemyLevels": [5, 15], "standingStages": [390, 390], "rewardPool": ["Aya", "Aya", "50 Endo"], }], }]
         svc = BountiesService(catalog_repo, cache, http, config)
         res = svc.get_data()
-        self.assertEqual(res["totalJobs"], 1)
-        self.assertEqual(len(res["plains"]), 3)
+        self.assertEqual(res["totalJobs"], 1); self.assertEqual(len(res["plains"]), 3)
         job = res["plains"][0]["jobs"][0]
-        self.assertEqual(job["titleZh"], "破坏赏金")
-        self.assertEqual([r["zh"] for r in job["rewards"]], ["阿耶精华", "50 内融核心"])
+        self.assertEqual(job["titleZh"], "Sabotage Bounty"); self.assertEqual([r["zh"] for r in job["rewards"]], ["阿耶精华", "50 内融核心"])
+        expected = {"Boreal's Anguish": "诡文枭主之苦", "Boreal's Hatred": "诡文枭主之恨", "Boreal's Contempt": "诡文枭主之鄙", "Nira's Anguish": "混沌蛇主之苦", "Nira's Hatred": "混沌蛇主之恨", "Nira's Contempt": "混沌蛇主之鄙", "Amar's Anguish": "欺谋狼主之苦", "Amar's Hatred": "欺谋狼主之恨", "Amar's Contempt": "欺谋狼主之鄙", "Breath Of The Eidolon": "夜灵之息", "Energy Inversion": "能量转化", "Swooping Falcon": "猎鹰俯击", "Training Debt-Bond": "培训债务债券", "Shelter Debt-Bond": "庇护债务债券", "Medical Debt-Bond": "医疗债务债券", "Operative Debt-Bond": "预支债务债券", "Familial Debt-Bond": "家族债务债券", "Nepheri Blueprint": "赤炎流星蓝图", "Carnis Mandible": "肉碾虫 巨颚", "Carnis Carapace": "肉碾虫 壳甲", "Carnis Stinger": "肉碾虫 针刺", "Jugulus Barbs": "喉骨刃者 倒刺", "Jugulus Carapace": "喉骨刃者 壳甲", "Jugulus Spines": "喉骨刃者 脊刺", "Saxum Thorax": "重岩者 胸腔", "Saxum Carapace": "重岩者 壳甲", "Saxum Spittle": "重岩者 唾液", "Focused Defense": "重点防御", "Targeting Subsystem": "定位辅助", "Guided Ordnance": "制导弹药", "Narrow Barrel": "狭窄枪膛", "Vome Residue": "Vome 残留物"}
+        for en, zh in expected.items(): self.assertEqual(REWARD_TERM_ZH.get(en), zh, en)
+        self.assertTrue(all(k != v for k, v in REWARD_TERM_ZH.items()))
 class MasteryReloadRegressionTests(unittest.TestCase):
     def test_persisted_state_reloads_and_sanitizes(self) -> None:
         node = __import__("shutil").which("node")

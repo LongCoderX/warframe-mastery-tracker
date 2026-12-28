@@ -7,45 +7,38 @@ from .catalog import CatalogRepository
 from .config import AppConfig
 from .market_service import iso
 WARFRAMESTAT_SYNDICATES_URL = "https://api.warframestat.us/pc/syndicateMissions"
-PLAINS_META = { "Ostrons": {"id": "cetus", "nameZh": "夜灵平野 · 希图斯", "nameEn": "Plains of Eidolon · Cetus",
-                "factionZh": "奥斯特隆", "icon": "cetus-sun"},
-    "Solaris United": {"id": "vallis", "nameZh": "奥布山谷 · 福尔图娜", "nameEn": "Orb Vallis · Fortuna",
-                       "factionZh": "索拉里斯联盟", "icon": "vallis-thermia"},
-    "Entrati": {"id": "deimos", "nameZh": "魔胎之境 · 殁世幽都", "nameEn": "Cambion Drift · Necralisk",
-                "factionZh": "英择谛", "icon": "deimos-wyrm"}, }
-BOUNTY_TITLE_ZH = { 'Sabotage Bounty': '破坏赏金', 'Reclaim the Stolen Artifact': '夺回被盗神器', 'Capture Their Leader': '捕获敌方头目',
-    'Assassinate the Commander': '刺杀指挥官', 'Spy Catcher': '反间谍行动', 'Search and Rescue': '搜索与救援', 'Cull the Enemy': '清剿敌军',
-    'Weaken the Grineer Foothold': '削弱 Grineer 据点', 'Capture the Grineer Agent': '捕获 Grineer 特工', 'Find the Hidden Artifact': '搜寻隐藏神器',
-    'Rise and Fall (Narmer)': '兴衰更迭（合一众）', 'Crush the Cult (Narmer)': '粉碎教团（合一众）', 'Served Cold': '冷酷复仇', 'Dirt Unit': '清污行动',
-    'Protect the Innocent': '保护无辜', 'Distract and Divert': '声东击西', 'Seems Legit': '看似合法', 'Financial Liberation': '金融解放',
-    'Hunter-Killer': '猎杀行动', 'Proof of Life': '生命证明', 'Archaeology': '考古调查', 'Resource Theft': '资源窃取', 'For Science!': '为了科学！',
-    'Core Samples': '核心样本', 'Strip Mining': '露天采矿', 'Anomaly Retrieval': '异常回收', 'Brute Force': '强力突破', 'Cleanse the Land': '净化大地',
-    'Salvage': '回收行动', 'Isolation Vault Chamber A': '隔离库 · A 室', 'Isolation Vault Chamber B': '隔离库 · B 室',
-    'Isolation Vault Chamber C': '隔离库 · C 室', }
+PLAINS_META = {
+    'Ostrons': {'id': 'cetus', 'nameZh': '希图斯', 'nameEn': 'Plains of Eidolon · Cetus', 'factionZh': '奥斯特隆', 'icon': 'cetus-sun'},
+    'Solaris United': {'id': 'vallis', 'nameZh': '奥布山谷', 'nameEn': 'Orb Vallis · Fortuna', 'factionZh': '索拉里斯联盟', 'icon': 'vallis-thermia'},
+    'Entrati': {'id': 'deimos', 'nameZh': '魔胎之境 · 殁世幽都', 'nameEn': 'Cambion Drift · Necralisk', 'factionZh': '英择谛', 'icon': 'deimos-wyrm'},
+}
+BOUNTY_TITLE_ZH = {}
 REWARD_TERM_ZH = {
-    'Aya': '阿耶精华', 'Endo': '内融核心', 'Credits Cache': '现金储藏箱', 'Cryotic': '永冻晶矿', 'Kuva': '赤毒', 'Grokdrul': '格罗克德鲁', 'Morphics': '非晶态合金',
-    'Neural Sensors': '神经传感器', 'Neurodes': '神经元', 'Orokin Cell': '奥罗金电池', 'Plastids': '生物质', 'Cetus Wisp': '希图斯幽魂',
-    'Breath Of The Eidolon': '夜灵气息', 'Narmer Isoplast': '合一众塑讯块', 'Thermal Sludge': '热能软泥', 'Tepa Nodule': '提帕瘤', 'Pustulite': '脓疱石',
-    'Scintillant': '闪烁体', 'Detonite Injector': '爆燃喷射器', 'Ayatan Amber Star': '阿耶檀识琥珀星', 'Training Debt-Bond': '培训债券',
-    'Shelter Debt-Bond': '庇护债券', 'Medical Debt-Bond': '医学债券', 'Advances Debt-Bond': '预支债券', 'Familial Debt-Bond': '家族债券',
-    'Orokin Orientation Matrix': '奥罗金定向矩阵', 'Orokin Ballistics Matrix': '奥罗金弹道矩阵', 'Orokin Animus Matrix': '奥罗金灵智矩阵',
-    'Eidolon Lens Blueprint': '夜灵晶体蓝图', 'Vazarin Lens': 'Vazarin 晶体', 'Unairu Lens': 'Unairu 晶体', 'Zenurik Lens': 'Zenurik 晶体',
-    'Madurai Lens': 'Madurai 晶体', 'Naramon Lens': 'Naramon 晶体', 'Pressure Point': '压迫点', 'Hornet Strike': '黄蜂螫刺', 'Stretch': '延伸',
-    'Speed Trigger': '灵敏扳机', 'Energy Inversion': '能量反转', 'Reaping Spiral': '收割螺旋', 'Vigilante Armaments': '私法 军备',
-    'Vigilante Vigor': '私法 活力', 'Vigilante Supplies': '私法 补给', 'Gladiator Might': '角斗士 威猛', 'Gladiator Resolve': '角斗士 决心',
+    'Aya': '阿耶精华', 'Endo': '内融核心', 'Credits Cache': '现金储藏箱', 'Cryotic': '永冻晶矿', 'Kuva': '赤毒',
+    'Grokdrul': '格罗克德鲁', 'Morphics': '非晶态合金', 'Neural Sensors': '神经传感器', 'Neurodes': '神经元', 'Orokin Cell': '奥罗金电池',
+    'Plastids': '生物质', 'Cetus Wisp': '希图斯幽魂', 'Breath Of The Eidolon': '夜灵之息', 'Narmer Isoplast': '合一众塑讯块', 'Thermal Sludge': '热能软泥',
+    'Tepa Nodule': '提帕瘤', 'Pustulite': '脓疱石', 'Scintillant': '闪烁体', 'Detonite Injector': '爆燃喷射器', 'Ayatan Amber Star': '阿耶檀识琥珀星',
+    'Training Debt-Bond': '培训债务债券', 'Shelter Debt-Bond': '庇护债务债券', 'Medical Debt-Bond': '医疗债务债券', 'Advances Debt-Bond': '预支债务债券', 'Familial Debt-Bond': '家族债务债券',
+    'Orokin Orientation Matrix': '奥罗金定向矩阵', 'Orokin Ballistics Matrix': '奥罗金弹道矩阵', 'Orokin Animus Matrix': '奥罗金灵智矩阵', 'Eidolon Lens Blueprint': '夜灵晶体蓝图', 'Vazarin Lens': 'Vazarin 晶体',
+    'Unairu Lens': 'Unairu 晶体', 'Zenurik Lens': 'Zenurik 晶体', 'Madurai Lens': 'Madurai 晶体', 'Naramon Lens': 'Naramon 晶体', 'Pressure Point': '压迫点',
+    'Hornet Strike': '黄蜂螫刺', 'Stretch': '延伸', 'Speed Trigger': '灵敏扳机', 'Energy Inversion': '能量转化', 'Reaping Spiral': '收割螺旋',
+    'Vigilante Armaments': '私法 军备', 'Vigilante Vigor': '私法 活力', 'Vigilante Supplies': '私法 补给', 'Gladiator Might': '角斗士 威猛', 'Gladiator Resolve': '角斗士 决心',
     'Gladiator Vice': '角斗士 钳制', 'Augur Seeker': '预言 探求', 'Augur Secrets': '预言 神密', 'Augur Message': '预言 启示', 'Augur Reach': '预言 通灵',
-    'Swooping Falcon': '俯冲猎鹰', 'Mecha Overdrive': '机甲 超载', 'Mecha Recharge': '机甲 充能', 'Mecha Empowered': '机甲 强化',
-    'Mecha Pulse': '机甲 脉冲', "Boreal's Anguish": '北风的痛苦', "Nira's Hatred": '妮拉的憎恨', "Amar's Contempt": '阿玛尔的蔑视', 'Shrapnel Shot': '破片射击',
-    'Sharpened Bullets': '尖锐子弹', 'Bladed Rounds': '尖刃弹头', 'Maiming Strike': '致残突击', 'Residual Boils': '残余沸腾', 'Residual Shock': '残余电击',
-    'Residual Malodor': '残余恶臭', 'Residual Viremia': '残余毒血', 'Theorem Contagion': '定理传染', 'Theorem Demulcent': '定理缓和',
-    'Theorem Infection': '定理感染', 'Necramech Redirection': '殁世机甲蓄能重划', 'Necramech Steel Fiber': '殁世机甲钢铁纤维',
-    'Necramech Thrusters': '殁世机甲推进器', 'Necramech Blitz': '殁世机甲闪电战', 'Necramech Slipstream': '殁世机甲滑流',
-    'Necramech Seismic Wave': '殁世机甲震波', 'Necramech Fury': '殁世机甲狂暴', 'Necramech Stretch': '殁世机甲延伸', 'Necramech Streamline': '殁世机甲简化',
-    'Damaged Necramech Weapon Barrel': '损坏的殁世机甲武器枪管', 'Damaged Necramech Weapon Receiver': '损坏的殁世机甲武器枪机',
-    'Damaged Necramech Weapon Stock': '损坏的殁世机甲武器枪托', 'Arum Spinosa Blueprint': '脊刺长枪蓝图', 'Arum Spinosa Guard': '脊刺长枪护手',
-    'Arum Spinosa Rivet': '脊刺长枪铆钉', 'Sporothrix Blueprint': '孢丝感染枪蓝图', 'Sporothrix Barrel': '孢丝感染枪枪管', 'Sporothrix Receiver': '孢丝感染枪枪机',
-    'Sporothrix Stock': '孢丝感染枪枪托', 'Quassus Blueprint': '扇舞蓝图', 'Nepheri Blueprint': '恶炎双刃蓝图',
-    'Furax Wraith Right Gauntlet': '弗拉克斯·亡魂 右拳套', 'Furax Wraith Left Gauntlet': '弗拉克斯·亡魂 左拳套', }
+    'Swooping Falcon': '猎鹰俯击', 'Mecha Overdrive': '机甲 超载', 'Mecha Recharge': '机甲 充能', 'Mecha Empowered': '机甲 强化', 'Mecha Pulse': '机甲 脉冲',
+    "Boreal's Anguish": '诡文枭主之苦', "Nira's Hatred": '混沌蛇主之恨', "Amar's Contempt": '欺谋狼主之鄙', 'Shrapnel Shot': '破片射击', 'Sharpened Bullets': '尖锐子弹',
+    'Bladed Rounds': '尖刃弹头', 'Maiming Strike': '致残突击', 'Residual Boils': '残余沸腾', 'Residual Shock': '残余电击', 'Residual Malodor': '残余恶臭',
+    'Residual Viremia': '残余毒血', 'Theorem Contagion': '定理传染', 'Theorem Demulcent': '定理缓和', 'Theorem Infection': '定理感染', 'Necramech Redirection': '殁世机甲 蓄能重划',
+    'Necramech Steel Fiber': '殁世机甲 钢铁纤维', 'Necramech Thrusters': '殁世机甲 推进器', 'Necramech Blitz': '殁世机甲 闪击', 'Necramech Slipstream': '殁世机甲 滑流', 'Necramech Seismic Wave': '殁世机甲 震波',
+    'Necramech Fury': '殁世机甲 狂暴', 'Necramech Stretch': '殁世机甲 延伸', 'Necramech Streamline': '殁世机甲 简化', 'Damaged Necramech Weapon Barrel': '损坏的殁世机甲武器枪管', 'Damaged Necramech Weapon Receiver': '损坏的殁世机甲武器枪机',
+    'Damaged Necramech Weapon Stock': '损坏的殁世机甲武器枪托', 'Arum Spinosa Blueprint': '脊刺长枪蓝图', 'Arum Spinosa Guard': '脊刺长枪护手', 'Arum Spinosa Rivet': '脊刺长枪铆钉', 'Sporothrix Blueprint': '孢丝感染枪蓝图',
+    'Sporothrix Barrel': '孢丝感染枪枪管', 'Sporothrix Receiver': '孢丝感染枪枪机', 'Sporothrix Stock': '孢丝感染枪枪托', 'Quassus Blueprint': '扇舞蓝图', 'Nepheri Blueprint': '赤炎流星蓝图',
+    'Furax Wraith Right Gauntlet': '弗拉克斯·亡魂 右拳套', 'Furax Wraith Left Gauntlet': '弗拉克斯·亡魂 左拳套', 'Focused Defense': '重点防御', 'Jugulus Barbs': '喉骨刃者 倒刺', 'Carnis Mandible': '肉碾虫 巨颚',
+    'Saxum Carapace': '重岩者 壳甲', "Nira's Anguish": '混沌蛇主之苦', "Nira's Contempt": '混沌蛇主之鄙', 'Carnis Carapace': '肉碾虫 壳甲', 'Carnis Stinger': '肉碾虫 针刺',
+    "Amar's Anguish": '欺谋狼主之苦', "Amar's Hatred": '欺谋狼主之恨', 'Necramech Drift': '殁世机甲 窜升', 'Jugulus Carapace': '喉骨刃者 壳甲', 'Narrow Barrel': '狭窄枪膛',
+    'Necramech Friction': '殁世机甲 摩擦', 'Necramech Reach': '殁世机甲 剑风', 'Saxum Thorax': '重岩者 胸腔', "Boreal's Hatred": '诡文枭主之恨', 'Saxum Spittle': '重岩者 唾液',
+    'Targeting Subsystem': '定位辅助', 'Jugulus Spines': '喉骨刃者 脊刺', "Boreal's Contempt": '诡文枭主之鄙', 'Guided Ordnance': '制导弹药', 'Vome Residue': 'Vome 残留物',
+    'Operative Debt-Bond': '预支债务债券',
+}
 RELIC_ERA_ZH = { 'Lith': '古纪', 'Meso': '前纪', 'Neo': '中纪', 'Axi': '后纪', 'Requiem': '安魂', }
 PART_SUFFIX_ZH = [("Neuroptics Blueprint", "头部神经光元蓝图"), ("Chassis Blueprint", "机体蓝图"), ("Systems Blueprint", "系统蓝图"), ("Blueprint", "蓝图")]
 def translate_reward(raw: str, en_to_zh: dict[str, str]) -> str:
