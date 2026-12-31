@@ -6,7 +6,7 @@
 
 - **GitHub Raw JSON**：`https://raw.githubusercontent.com/LongCoderX/warframe-mastery-tracker/main/news/official-zh.json`
 - **GitHub Pages JSON**：`https://longcoderx.github.io/warframe-mastery-tracker/news/official-zh.json`
-- **最近同步时间（UTC）**：`2026-12-31T03:14:16Z`
+- **最近同步时间（UTC）**：`2026-12-31T11:21:40Z`
 - **收录条数**：21 条
 - **人工校对译文入口**：[`news/translations.json`](./translations.json)（欢迎提交 PR 补充或润色中文译文与摘要）
 - **版权说明**：原始公告内容与链接版权归 Digital Extremes 所有；中文整理与结构化索引按 CC-BY-4.0 开放共享。
