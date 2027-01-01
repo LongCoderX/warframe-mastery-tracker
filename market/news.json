@@ -4,9 +4,9 @@
   "rawUrl": "https://raw.githubusercontent.com/LongCoderX/warframe-mastery-tracker/main/news/official-zh.json",
   "pagesUrl": "https://longcoderx.github.io/warframe-mastery-tracker/news/official-zh.json",
   "license": "CC-BY-4.0 (original announcements copyright Digital Extremes)",
-  "fetchedAt": "2026-12-31T23:56:32Z",
+  "fetchedAt": "2027-01-01T04:52:42Z",
   "source": "warframe-official-zh-open",
-  "count": 21,
+  "count": 19,
   "items": [
     {
       "id": "6b2ac94493350d3dc90a2d03",
@@ -119,20 +119,6 @@
       "articlePath": "news/articles/6b231793739c6901570a339c.md",
       "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b231793739c6901570a339c.md",
       "contentMd": "## 官方通告：「强固连结」与「坚韧连结」性能问题说明\n\n> 发布日期：2026-12-16 · Digital Extremes 官方技术通告\n\n官方已确认并正在调查由同伴 MOD **「强固连结」（Reinforced Bond）** 与 **「坚韧连结」（Tenacious Bond）** 引发的严重帧率骤降与卡顿问题。\n\n### 问题成因\n\n- 当玩家的常规同伴与战甲召唤型同伴（例如新战甲 **Brysko 的猎犬莱卡** 等多同伴共存配置）同时生效这两张连结 MOD 时，可能触发异常循环计算，造成游戏帧数大幅下跌甚至持续卡顿。\n\n### 官方临时规避方案\n\n- 在正式热修实装前，如果你在游玩过程中遇到突发性掉帧或卡顿，建议检查当前配装，**暂时卸下同伴上的「强固连结」与「坚韧连结」**。\n- 团队已将该问题列入高优先级修复队列，后续进展将在官方论坛原帖同步。"
-    },
-    {
-      "id": "6b22b64b1f7abed90e05744b",
-      "date": "2026-12-16",
-      "publishedAt": "2026-12-16T09:03:00Z",
-      "tag": "官方社区",
-      "title": "在家 3D 打印 Brysko 雕像！",
-      "enTitle": "3D Print Brysko at Home!",
-      "summary": "社区创作者 Musingtian 分享的 Tau 侦探 Brysko 雕像 3D 打印模型现已开放下载。",
-      "url": "https://www.warframe.com/news/print-your-own-brysko-sculpture-from-musingtian",
-      "translationSource": "official-zh",
-      "articlePath": "news/articles/6b22b64b1f7abed90e05744b.md",
-      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b22b64b1f7abed90e05744b.md",
-      "contentMd": "## 使用 Musingtian 设计的模型，打印属于你自己的 Brysko 雕像\n\n> 发布于 2026-12-16 · 官方中文原文整理\n\n让这位饱经沧桑的 Tau 星系侦探走进现实！这款全新的 **Brysko 雕像**由《Warframe》社区创作者 **MusingTian** 倾力打造。\n\n### 雕像亮点与获取方式\n\n- 我们的**第 67 款战甲 Brysko** 经过精雕细琢，被还原成了细节丰富的微缩收藏雕像。\n- 玩家可前往官方公告页面**免费下载 Brysko 雕像 STL 文件**，直接使用 3D 打印机打印并自由上色创作。\n- 完成后欢迎在社交媒体带上 `#Warframe` 标签分享你的作品，也可在 Twitter 与 Bilibili 关注创作者 **MusingTian** 的更多作品。"
     },
     {
       "id": "6b216436e760bb00750c3e53",
@@ -259,20 +245,6 @@
       "articlePath": "news/articles/6b197bfa30673fec170879c8.md",
       "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b197bfa30673fec170879c8.md",
       "contentMd": "## 《Tau》更新 45.0.0 完整更新日志（核心导览）\n\n> 发布日期：2026-12-09 · 主线大型更新（Mainline Update）\n\n《更新 45：Tau》是《Warframe》自《更新 44》以来的主线大型更新，正式开启除始源星系外的第二张完整星图。\n\n### 下载体积与剧透礼仪\n- **PC DirectX 11**：约 `4.37 GB`\n- **PC DirectX 12**：约 `4.95 GB`\n- 请尊重尚未通关剧情的 Tenno，尽量避免在公共频道剧透《Tau》系列任务内容。\n\n### 全新电影级主线任务：《Tau》\n- **前置要求**：完成此前全部主线任务，包括《Tau 序章》三章（Lua、Vessel、Eris Mortem），即可在资料库开启。\n- **流程时长**：约 **2 小时**（任务进行期间仍可随时访问其他常规游戏内容）。\n\n### 版本更新全目录一览\n\n- **全新星图 · Tau 星系**：\n  - **熔城（Fornax）**：三大中枢（终绽休息室 Lastbloom Lounge、Manifold 90-BF、Elder Rustgarden）、熔城联盟声望、《熔城线报》、黑雨机制、新阵营「熔城溺亡者」、赏金与波陶卡牌小游戏、刺杀 Boss（Jeldrin & Zoff）。\n  - **佩里塔（Perita）**：World-Seeder Oasis 中枢、Cleaving Glaive 集团、新阵营 Sump Dazannah、沙暴生存 / 车队防御 / 远古巨牙刺杀等全新节点。\n  - **Tau 钢铁之路** 与 **Tau 全能裂缝**。\n- **全新战甲与武器**：新战甲 **Brysko**、主武器霰弹枪 **万噩（Vondar）**、近战拳套 **阴晴（Rain & Shine）**、拐刃 **达博姆（Dabormu）**，以及 **Kullervo Prime Access**。\n- **战斗与配卡系统升级**：Tau 伤害扩展（**撕裂 / 穿骨 / 拘束**新复合伤害类型）、物理伤害（IPS）MOD 重制、全新 MOD / 赋能 / 战甲集团强化卡。\n- **其他新增**：TennoGen Tau、全新组合包、全新荣誉徽章、新音乐碎片与大量性能优化及 Bug 修复。\n\n> 完整英文逐条数值变更与细项清单约 11 万字符，可点击下方「查看官方原文」查阅官网完整补丁日志。"
-    },
-    {
-      "id": "6b12ecf14cfb20a8b10dd537",
-      "date": "2026-12-04",
-      "publishedAt": "2026-12-04T09:40:00Z",
-      "tag": "官方社区",
-      "title": "现已开启：2026 周边商品冬季促销",
-      "enTitle": "Live Now: Merch Winter Sale 2026",
-      "summary": "Warframe 官方周边商城冬季清仓促销活动进行中。",
-      "url": "https://store.warframe.com/collections/clearance",
-      "translationSource": "official-zh",
-      "articlePath": "news/articles/6b12ecf14cfb20a8b10dd537.md",
-      "githubArticleUrl": "https://github.com/LongCoderX/warframe-mastery-tracker/blob/main/news/articles/6b12ecf14cfb20a8b10dd537.md",
-      "contentMd": "## 现已开启：2026 周边商品冬季促销\n\n> 发布于 2026-12-04 · Warframe 官方周边商城\n\nWarframe 官方周边商城开启 **2026 冬季清仓促销活动**，多款往期周边服饰、手办与收藏品参与限时折扣。\n\n- 详细折扣商品列表与国际直邮说明请点击下方「查看官方原文」前往官方商城清仓专区查看。"
     },
     {
       "id": "6ab3f04d2602002ae303917e",
